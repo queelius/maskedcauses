@@ -123,6 +123,9 @@ extract_model_data <- function(df, lifetime, omega, candset,
   if (is.null(cmat) || ncol(cmat) == 0) {
     stop("no candidate set found for candset prefix '", candset, "'")
   }
+  # Rows of this matrix select components. Data read from a file often codes
+  # candidate sets as 0/1, which would index by position instead.
+  storage.mode(cmat) <- "logical"
   m <- ncol(cmat)
 
   # Read and validate omega column

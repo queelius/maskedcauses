@@ -948,3 +948,25 @@ test_that("rdata errors when p is out of [0,1]", {
   expect_error(rdata_fn(theta = c(0.5, 0.3), n = 10, p = 1.5),
                "p must be in")
 })
+
+
+test_that("candidate sets coded 0/1 mean the same as TRUE/FALSE", {
+  # read.csv() returns 0/1 columns as integers
+  df <- data.frame(t = c(1, 2, 3, 1), t_upper = c(NA, NA, NA, 2),
+                   omega = c("exact", "right", "left", "interval"),
+                   x1 = c(FALSE, FALSE, TRUE, FALSE),
+                   x2 = c(TRUE, FALSE, FALSE, TRUE),
+                   x3 = c(TRUE, FALSE, FALSE, TRUE))
+  coded <- df
+  coded[c("x1", "x2", "x3")] <- lapply(df[c("x1", "x2", "x3")], as.integer)
+
+  cases <- list(
+    list(exp_series_md_c1_c2_c3(), c(0.5, 0.3, 0.2)),
+    list(wei_series_homogeneous_md_c1_c2_c3(), c(1.2, 2, 3, 4)),
+    list(wei_series_md_c1_c2_c3(), c(1.2, 2, 0.9, 3, 1.5, 4))
+  )
+  for (case in cases) {
+    ll <- loglik(case[[1]])
+    expect_equal(ll(coded, case[[2]]), ll(df, case[[2]]))
+  }
+})
