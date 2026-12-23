@@ -65,7 +65,7 @@ c("wei_series_homogeneous_md_c1_c2_c3", "series_md", "likelihood_model")
 **Implementation notes:**
 - Exponential: analytical loglik, score, and Hessian for all 4 observation types
 - Weibull homogeneous: analytical exact/right, closed-form left/interval via w_c weights; `numDeriv::jacobian` for Hessian
-- Weibull heterogeneous: analytical exact/right, `stats::integrate` for left/interval; `numDeriv::jacobian` for Hessian
+- Weibull heterogeneous: analytical exact/right; for left/interval both the likelihood and its derivatives are integrated with `stats::integrate`; `numDeriv::jacobian` for Hessian. Do not difference an integral twice: the noise swamps the Hessian
 - Weibull MLE uses L-BFGS-B with positivity lower bounds (Nelder-Mead has poor convergence)
 
 **Usage pattern:**
@@ -150,7 +150,7 @@ Package-defined S3 generics dispatched on `series_md` class:
 
 ### External Dependencies (GitHub Remotes)
 
-- `algebraic.mle`: MLE objects with `$theta.hat`, `$sigma`, `$info`
+- `algebraic.mle`: MLE objects; read them with `coef()`, `vcov()`, `logLik()`
 - `algebraic.dist`: Distribution utilities
 - `likelihood.model`: Generics `loglik`, `score`, `hess_loglik`, `assumptions`, `fim`, `observed_info`, `rdata`
 - `generics`: `fit` generic
@@ -176,8 +176,8 @@ No model-specific overrides are needed.
 **Log-likelihood (C1, C2, C3) — four observation types:**
 - Exact: `log(Σⱼ∈Cᵢ hⱼ(tᵢ)) - H(tᵢ)` where H is system cumulative hazard
 - Right: `-H(tᵢ)`
-- Left: `log(Σⱼ∈Cᵢ ∫₀ᵗ hⱼ(u)R(u)du) - log(1-R(t))` (or closed form for exp/homogeneous Weibull)
-- Interval: `log(Σⱼ∈Cᵢ ∫ₐᵇ hⱼ(u)R(u)du) - log(R(a)-R(b))`
+- Left: `log(Σⱼ∈Cᵢ ∫₀ᵗ hⱼ(u)R(u)du)` (or closed form for exp/homogeneous Weibull)
+- Interval: `log(Σⱼ∈Cᵢ ∫ₐᵇ hⱼ(u)R(u)du)`
 
 ## Testing
 
