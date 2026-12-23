@@ -20,7 +20,9 @@ vector of integrand values
 }
 \description{
 Computes \eqn{h_c(t) S(t)} where \eqn{h_c = \sum_{j \in c} h_j(t)} and
-\eqn{S(t) = \exp(-\sum_l H_l(t))}. Used for left-censored and interval-censored
-observations in the heterogeneous Weibull model.
+\eqn{S(t) = \exp(-\sum_l H_l(t))}: the density whose integral is the likelihood
+contribution of left-censored and interval-censored observations in the
+heterogeneous Weibull model. The likelihood integrates the same function on
+a transformed time scale (see \code{wei_series_integral}).
 }
 \keyword{internal}

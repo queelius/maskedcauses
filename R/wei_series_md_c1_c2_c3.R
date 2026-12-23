@@ -58,8 +58,10 @@ wei_series_md_c1_c2_c3 <- function(shapes = NULL, scales = NULL, lifetime = "t",
 #' Integrand for numerical integration of Weibull series likelihood
 #'
 #' Computes \eqn{h_c(t) S(t)} where \eqn{h_c = \sum_{j \in c} h_j(t)} and
-#' \eqn{S(t) = \exp(-\sum_l H_l(t))}. Used for left-censored and interval-censored
-#' observations in the heterogeneous Weibull model.
+#' \eqn{S(t) = \exp(-\sum_l H_l(t))}: the density whose integral is the likelihood
+#' contribution of left-censored and interval-censored observations in the
+#' heterogeneous Weibull model. The likelihood integrates the same function on
+#' a transformed time scale (see `wei_series_integral`).
 #'
 #' @param t time values (vector, for use with stats::integrate)
 #' @param shapes shape parameters for all components
@@ -76,6 +78,99 @@ wei_series_integrand <- function(t, shapes, scales, cind) {
     cum_h <- sum((ti / scales)^shapes)
     hc * exp(-cum_h)
   })
+}
+
+
+#' Integrate a Weibull series density term over an observation interval
+#'
+#' Computes \eqn{\int_a^b g(t) S(t) / t \, dt}, where \eqn{S} is the system
+#' survival function and \eqn{g} is a combination of the cumulative hazards
+#' \eqn{H_j(t) = (t / \lambda_j)^{k_j}}. The density has this form because
+#' \eqn{t h_j(t) = k_j H_j(t)}.
+#'
+#' A shape below 1 makes the density unbounded at zero. Substituting
+#' \eqn{v = t^q}, with \eqn{q} the smallest shape, removes that singularity.
+#'
+#' @param g function of `cum_h` and `log_u`, matrices with a row per time and a
+#'   column per component holding \eqn{H_j(t)} and \eqn{\log(t / \lambda_j)}
+#' @param lower,upper interval endpoints, with `lower >= 0`
+#' @param shapes shape parameters for all components
+#' @param scales scale parameters for all components
+#' @param abs.tol absolute tolerance for stats::integrate
+#' @return value of the integral
+#' @keywords internal
+wei_series_integral <- function(g, lower, upper, shapes, scales, abs.tol = 0) {
+  # S(t) is zero in floating point once any cumulative hazard passes 750.
+  # Stopping there keeps the integrator from missing a density that is
+  # concentrated in a small part of (lower, upper).
+  upper <- min(upper, scales * 750^(1 / shapes))
+  if (upper <= lower) return(0)
+
+  q <- min(shapes, 1)
+  integrand <- function(v) {
+    log_u <- outer(log(v) / q, log(scales), "-")
+    cum_h <- exp(sweep(log_u, 2, shapes, "*"))
+    g(cum_h, log_u) * exp(-rowSums(cum_h)) / (q * v)
+  }
+  stats::integrate(
+    integrand, lower = lower^q, upper = upper^q,
+    subdivisions = 200, rel.tol = 1e-10, abs.tol = abs.tol,
+    stop.on.error = FALSE
+  )$value
+}
+
+
+#' Probability that a Weibull series system fails in an interval
+#'
+#' Probability of failing between `lower` and `upper` from a cause in the
+#' candidate set: the likelihood contribution of a left-censored
+#' (`lower = 0`) or interval-censored observation.
+#'
+#' @inheritParams wei_series_integral
+#' @param cind logical vector indicating which components are in candidate set
+#' @return the probability
+#' @keywords internal
+wei_series_prob <- function(lower, upper, shapes, scales, cind) {
+  wei_series_integral(
+    function(cum_h, log_u) drop(cum_h %*% (shapes * cind)),
+    lower, upper, shapes, scales
+  )
+}
+
+
+#' Gradient of the log of `wei_series_prob`
+#'
+#' Differentiates under the integral sign. Differencing the integral itself
+#' would amplify its numerical error, and the Hessian differences the score
+#' once more.
+#'
+#' @inheritParams wei_series_prob
+#' @return list with the gradients for `shapes` and `scales`
+#' @keywords internal
+wei_series_prob_score <- function(lower, upper, shapes, scales, cind) {
+  prob <- wei_series_prob(lower, upper, shapes, scales, cind)
+
+  # t * d/d(log scale_j) of h_c(t) S(t), divided by -shape_j * S(t)
+  scale_term <- function(j, cum_h) {
+    (cind[j] * shapes[j] - drop(cum_h %*% (shapes * cind))) * cum_h[, j]
+  }
+  integral <- function(g) {
+    wei_series_integral(g, lower, upper, shapes, scales,
+                        abs.tol = 1e-10 * prob)
+  }
+
+  components <- seq_along(shapes)
+  d_shapes <- vapply(components, function(j) {
+    integral(function(cum_h, log_u) {
+      cind[j] * cum_h[, j] + scale_term(j, cum_h) * log_u[, j]
+    })
+  }, numeric(1))
+  d_scales <- vapply(components, function(j) {
+    -shapes[j] / scales[j] *
+      integral(function(cum_h, log_u) scale_term(j, cum_h))
+  }, numeric(1))
+
+  list(shapes = d_shapes / prob, scales = d_scales / prob)
 }
 
 
@@ -137,37 +232,18 @@ loglik.wei_series_md_c1_c2_c3 <- function(model, ...) {
 
         if (d$omega[i] == "exact") {
           cind <- d$C[i, ]
-          hazard_sum <- sum(
-            shapes[cind] / scales[cind] *
-              (d$t[i] / scales[cind])^(shapes[cind] - 1)
+          ll <- ll + log_sum_exp(
+            log_weibull_hazard(d$t[i], shapes[cind], scales[cind])
           )
-          if (hazard_sum > 0) {
-            ll <- ll + log(hazard_sum)
-          }
         }
       } else {
         # Left or interval: numerical integration of h_c(t)*S(t)
-        cind <- d$C[i, ]
-
-        if (d$omega[i] == "left") {
-          lower <- if (any(shapes[cind] < 1)) .Machine$double.eps^0.5 else 0
-          val <- stats::integrate(
-            wei_series_integrand,
-            lower = lower, upper = d$t[i],
-            shapes = shapes, scales = scales, cind = cind,
-            subdivisions = 200, rel.tol = 1e-8,
-            stop.on.error = FALSE
-          )$value
-        } else {
-          # interval
-          val <- stats::integrate(
-            wei_series_integrand,
-            lower = d$t[i], upper = d$t_upper[i],
-            shapes = shapes, scales = scales, cind = cind,
-            subdivisions = 200, rel.tol = 1e-8,
-            stop.on.error = FALSE
-          )$value
-        }
+        is_left <- d$omega[i] == "left"
+        val <- wei_series_prob(
+          lower = if (is_left) 0 else d$t[i],
+          upper = if (is_left) d$t[i] else d$t_upper[i],
+          shapes, scales, cind = d$C[i, ]
+        )
 
         if (val > 0) {
           ll <- ll + log(val)
@@ -187,9 +263,9 @@ loglik.wei_series_md_c1_c2_c3 <- function(model, ...) {
 #' respect to parameter vector (shape_1, scale_1, ..., shape_m, scale_m)
 #' for masked data with candidate sets that satisfy conditions C1, C2, and C3.
 #'
-#' Uses a hybrid approach: analytical score for exact and right-censored
-#' observations, numerical gradient (via numDeriv) for left-censored and
-#' interval-censored observations.
+#' Exact and right-censored observations have an analytical score. For left- and
+#' interval-censored observations the derivative of the integrand is analytical
+#' and is integrated numerically (via stats::integrate).
 #'
 #' @param model the likelihood model object
 #' @param ... additional arguments (passed to returned function)
@@ -201,7 +277,6 @@ loglik.wei_series_md_c1_c2_c3 <- function(model, ...) {
 #'   - `omega`: observation type column name (default from model)
 #'   - `candset`: prefix of Boolean matrix encoding candidate sets
 #' @importFrom likelihood.model score
-#' @importFrom numDeriv grad
 #' @method score wei_series_md_c1_c2_c3
 #' @export
 #' @examples
@@ -246,23 +321,12 @@ score.wei_series_md_c1_c2_c3 <- function(model, ...) {
 
         if (d$omega[i] == "exact") {
           cind <- d$C[i, ]
-          if (any(cind)) {
-            denom <- sum(
-              shapes[cind] / scales[cind] *
-                (d$t[i] / scales[cind])^(shapes[cind] - 1)
-            )
-
-            if (denom > 0) {
-              numer_shapes <- 1 / d$t[i] *
-                (d$t[i] / scales[cind])^shapes[cind] *
-                (1 + shapes[cind] * log(d$t[i] / scales[cind]))
-              mask_term_shapes[cind] <- numer_shapes / denom
-
-              numer_scales <- (shapes[cind] / scales[cind])^2 *
-                (d$t[i] / scales[cind])^(shapes[cind] - 1)
-              mask_term_scales[cind] <- numer_scales / denom
-            }
-          }
+          log_h <- log_weibull_hazard(d$t[i], shapes[cind], scales[cind])
+          # Share of the candidate hazard due to each candidate component
+          share <- exp(log_h - log_sum_exp(log_h))
+          mask_term_shapes[cind] <- share *
+            (1 / shapes[cind] + log(d$t[i] / scales[cind]))
+          mask_term_scales[cind] <- share * shapes[cind] / scales[cind]
         }
 
         shape_scores <- shape_scores + rt_term_shapes + mask_term_shapes
@@ -270,54 +334,20 @@ score.wei_series_md_c1_c2_c3 <- function(model, ...) {
       }
     }
 
+    for (i in which(d$omega %in% c("left", "interval"))) {
+      is_left <- d$omega[i] == "left"
+      grad_i <- wei_series_prob_score(
+        lower = if (is_left) 0 else d$t[i],
+        upper = if (is_left) d$t[i] else d$t_upper[i],
+        shapes, scales, cind = d$C[i, ]
+      )
+      shape_scores <- shape_scores + grad_i$shapes
+      scale_scores <- scale_scores + grad_i$scales
+    }
+
     scr <- rep(0, k)
     scr[seq(1, k, 2)] <- shape_scores
     scr[seq(2, k, 2)] <- scale_scores
-
-    # Numerical gradient for left + interval
-    li_indices <- which(d$omega %in% c("left", "interval"))
-    if (length(li_indices) > 0) {
-      ll_li <- function(theta) {
-        sh <- theta[seq(1, k, 2)]
-        sc <- theta[seq(2, k, 2)]
-        if (any(sh <= 0) || any(sc <= 0)) return(-Inf)
-
-        ll_val <- 0
-        for (i in li_indices) {
-          cind <- d$C[i, ]
-
-          if (d$omega[i] == "left") {
-            lower <- if (any(sh[cind] < 1)) .Machine$double.eps^0.5 else 0
-            val <- stats::integrate(
-              wei_series_integrand,
-              lower = lower, upper = d$t[i],
-              shapes = sh, scales = sc, cind = cind,
-              subdivisions = 200, rel.tol = 1e-8,
-              stop.on.error = FALSE
-            )$value
-          } else {
-            val <- stats::integrate(
-              wei_series_integrand,
-              lower = d$t[i], upper = d$t_upper[i],
-              shapes = sh, scales = sc, cind = cind,
-              subdivisions = 200, rel.tol = 1e-8,
-              stop.on.error = FALSE
-            )$value
-          }
-
-          if (val > 0) {
-            ll_val <- ll_val + log(val)
-          } else {
-            return(-Inf)
-          }
-        }
-        ll_val
-      }
-
-      grad_li <- numDeriv::grad(ll_li, par)
-      scr <- scr + grad_li
-    }
-
     scr
   }
 }

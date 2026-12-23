@@ -47,6 +47,34 @@ make_numeric_hessian <- function(score_fn, model) {
   }
 }
 
+#' Log hazard of Weibull components at a failure time
+#'
+#' Evaluated on the log scale because `(t / scale)^(shape - 1)` underflows to
+#' zero, or overflows, at parameter values an optimizer can easily visit.
+#'
+#' @param t a single failure time
+#' @param shapes shape parameters, or one shape shared by all components
+#' @param scales scale parameters
+#' @return vector of log hazards, one per component
+#' @keywords internal
+log_weibull_hazard <- function(t, shapes, scales) {
+  power <- (shapes - 1) * log(t / scales)
+  # 0 * log(0): the hazard is constant when the shape is 1, even at t = 0
+  power[is.nan(power)] <- 0
+  log(shapes) - log(scales) + power
+}
+
+#' Log of a sum of exponentials
+#'
+#' @param x numeric vector of logarithms
+#' @return `log(sum(exp(x)))`, computed without overflow or underflow
+#' @keywords internal
+log_sum_exp <- function(x) {
+  top <- max(x)
+  if (is.infinite(top)) return(top)
+  top + log(sum(exp(x - top)))
+}
+
 # Masking condition assumption strings (shared across all models)
 # nolint start: object_name_linter
 #' @keywords internal
