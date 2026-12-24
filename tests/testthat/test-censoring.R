@@ -639,3 +639,34 @@ test_that("het Weibull interval-censored with c={1,...,m} reduces to log(S(a)-S(
 
   expect_equal(ll_val, expected, tolerance = 1e-6)
 })
+
+
+test_that("Weibull derivatives do not depend on the unit of time", {
+  # Microseconds recorded in seconds: scales near 1e-6
+  rows <- data.frame(
+    t = c(0.7, 0.4, 1.1, 0.9), t_upper = c(NA, NA, 1.6, NA),
+    omega = c("exact", "left", "interval", "right"),
+    x1 = c(TRUE, TRUE, FALSE, FALSE), x2 = c(FALSE, TRUE, TRUE, FALSE)
+  )
+  # score and Hessian for the shapes and the logs of the scales, which carry
+  # no unit
+  derivatives <- function(model, shape_and_scale, is_scale, unit) {
+    df <- transform(rows, t = t * unit, t_upper = t_upper * unit)
+    size <- ifelse(is_scale, unit, 1)
+    par <- shape_and_scale * size
+    c(score(model)(df, par) * size,
+      hess_loglik(model)(df, par) * outer(size, size))
+  }
+
+  hom <- function(unit) {
+    derivatives(wei_series_homogeneous_md_c1_c2_c3(), c(1.3, 1.1, 1.4),
+                c(FALSE, TRUE, TRUE), unit)
+  }
+  expect_equal(hom(1e-6), hom(1), tolerance = 1e-4)
+
+  het <- function(unit) {
+    derivatives(wei_series_md_c1_c2_c3(), c(1.3, 1.1, 0.8, 1.4),
+                c(FALSE, TRUE, FALSE, TRUE), unit)
+  }
+  expect_equal(het(1e-6), het(1), tolerance = 1e-4)
+})

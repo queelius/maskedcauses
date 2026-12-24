@@ -812,7 +812,9 @@ optimization iteration.
 solver_het <- fit(model_het)
 theta0_het <- rep(c(1, 150), m_het)
 
-est_het <- solver_het(df_het, par = theta0_het, method = "Nelder-Mead")
+est_het <- solver_het(df_het, par = theta0_het, method = "BFGS",
+                      control = list(maxit = 500))
+stopifnot(est_het$converged)
 
 par_names <- paste0(
   rep(c("k", "beta"), m_het), "_",
@@ -844,7 +846,9 @@ df_comp <- gen_het(theta_het, n = 800, tau = 150, p = 0.2,
                    observe = observe_right_censor(tau = 150))
 
 # Heterogeneous (6 params)
-fit_het <- solver_het(df_comp, par = theta0_het, method = "Nelder-Mead")
+fit_het <- solver_het(df_comp, par = theta0_het, method = "BFGS",
+                      control = list(maxit = 500))
+stopifnot(fit_het$converged)
 
 # Homogeneous (4 params)
 model_hom2 <- wei_series_homogeneous_md_c1_c2_c3()
@@ -886,7 +890,7 @@ family. Full Monte Carlo studies with sensitivity analyses are provided in
 the dedicated vignettes (`exponential_series`, `weibull_series`,
 `weibull_homogeneous_series`).
 
-```{r load-precomputed-mc, include=FALSE, eval=!run_long}
+```{r load-precomputed-mc, include=FALSE}
 list2env(readRDS("precomputed_framework.rds"), envir = environment())
 ```
 

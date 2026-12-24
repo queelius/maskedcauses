@@ -303,7 +303,10 @@ solver <- fit(model)
 # Initial guess: all shapes = 1, scales = 100
 theta0 <- rep(c(1, 100), m)
 
-estimate <- solver(df, par = theta0, method = "Nelder-Mead")
+# With six parameters the default method, Nelder-Mead, can run out of steps.
+# `converged` is TRUE only if the estimate was checked to be close to a maximum.
+estimate <- solver(df, par = theta0, method = "BFGS",
+                   control = list(maxit = 500))
 print(estimate)
 ```
 
@@ -327,10 +330,9 @@ knitr::kable(recovery, digits = 3,
 ```
 
 With $n = `r n_mle`$ observations and substantial masking ($p = 0.3$), the MLE
-recovers all six parameters. Shape parameters are typically estimated with
-higher relative error than scales, which is expected: shape controls the
-curvature of the hazard, and distinguishing curvature from level requires more
-information than estimating the level alone.
+recovers all six parameters. Compared with its size, the scale of the first
+component ($k_1 = 0.7$) has the largest standard error, about 20%. With a shape
+below 1, a change in the scale does little to the hazard.
 
 
 ## Model comparison: heterogeneous vs homogeneous
@@ -355,7 +357,9 @@ print(table(df_comp$omega))
 # Fit heterogeneous model (6 parameters)
 model_het <- wei_series_md_c1_c2_c3()
 solver_het <- fit(model_het)
-fit_het <- solver_het(df_comp, par = rep(c(1, 120), m), method = "Nelder-Mead")
+fit_het <- solver_het(df_comp, par = rep(c(1, 120), m), method = "BFGS",
+                      control = list(maxit = 500))
+stopifnot(fit_het$converged)
 
 # Fit homogeneous model (4 parameters)
 model_hom <- wei_series_homogeneous_md_c1_c2_c3()
@@ -424,7 +428,7 @@ Weibull model through a Monte Carlo simulation.
 - Masking probability: $p = 0.2$.
 - Right-censoring at $\tau = 200$.
 
-```{r load-precomputed, include=FALSE, eval=!run_long}
+```{r load-precomputed, include=FALSE}
 results <- readRDS("precomputed_weibull.rds")
 ```
 

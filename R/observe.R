@@ -88,9 +88,12 @@ observe_periodic <- function(delta, tau = Inf) {
       return(list(t = tau, omega = "right", t_upper = NA_real_))
     }
     lower <- floor(t_true / delta) * delta
+    # Inspection times this close to the study end are the study end: rounding
+    # can put 3 * 0.3 just below 0.9
+    last <- tau - 1e-8 * delta
     # A failure exactly at tau belongs to the interval that ends there
-    if (lower >= tau) lower <- lower - delta
-    upper <- min(lower + delta, tau)
+    if (lower >= last) lower <- lower - delta
+    upper <- if (lower + delta >= last) tau else lower + delta
     list(t = lower, omega = "interval", t_upper = upper)
   }
 }

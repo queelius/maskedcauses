@@ -47,7 +47,8 @@ library(maskedcauses)
 # Create model and generate data
 model <- exp_series_md_c1_c2_c3()
 gen <- rdata(model)
-df <- gen(theta = c(1.0, 1.1, 0.95), n = 500, tau = 3, p = 0.3)
+theta <- c(1.0, 1.1, 0.95)
+df <- gen(theta, n = 500, tau = 3, p = 0.3)
 
 # Fit via MLE
 solver <- fit(model)

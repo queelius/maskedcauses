@@ -25,6 +25,11 @@ extract_model_defaults <- function(model) {
 #' differentiation of the score function. Used by Weibull models which compute
 #' score analytically but need numerical Hessian.
 #'
+#' The step for each parameter is proportional to that parameter, so the result
+#' does not depend on the unit of time. `numDeriv` alone uses a fixed step for
+#' values below about 2e-5, which is longer than such a scale parameter. All
+#' parameters must be positive.
+#'
 #' @param score_fn score function returned by score.* method
 #' @param model likelihood model object (for extracting defaults)
 #' @return function(df, par, ...) that computes the Hessian matrix
@@ -37,13 +42,14 @@ make_numeric_hessian <- function(score_fn, model) {
            omega = defaults$omega,
            candset = defaults$candset, ...) {
     # Use Richardson extrapolation of order 6 for numerical stability
-    numDeriv::jacobian(
-      func = function(theta) {
-        score_fn(df, theta, lifetime, lifetime_upper, omega, candset)
+    jac <- numDeriv::jacobian(
+      func = function(ratio) {
+        score_fn(df, par * ratio, lifetime, lifetime_upper, omega, candset)
       },
-      x = par,
+      x = rep(1, length(par)),
       method.args = list(r = 6)
     )
+    sweep(jac, 2, par, "/")
   }
 }
 

@@ -349,7 +349,7 @@ decreasing failure rate ($k = 0.7$), constant ($k = 1.0$), and increasing
 Bernoulli masking with $p = 0.3$, and periodic inspection with approximately
 25% right-censoring.
 
-```{r load-precomputed, include=FALSE, eval=!run_long}
+```{r load-precomputed, include=FALSE}
 results <- readRDS("precomputed_weibull_homogeneous.rds")
 ```
 

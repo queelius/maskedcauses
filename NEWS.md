@@ -1,4 +1,4 @@
-# maskedcauses (development version)
+# maskedcauses 0.11.0
 
 ## Corrected results
 
@@ -14,11 +14,38 @@
   small for floating point. The row then cost nothing, when it should have
   counted heavily against those parameter values. An optimizer started far from
   the data could settle there and still report `converged = TRUE`. This was
-  seen with starting scales about five times too large. Fits of
-  `wei_series_md_c1_c2_c3()` and `wei_series_homogeneous_md_c1_c2_c3()` to data
-  with exact failures are affected; exponential fits are not. To check an old
-  fit, evaluate the new `loglik()` at the old estimate. If the value matches
-  the one the fit reported, the fit stands. If not, refit.
+  seen with starting scales about five times too large. When the shapes differ
+  a lot it also happened from sensible starting values, such as the fit of the
+  common-shape model. Fits of `wei_series_md_c1_c2_c3()` and
+  `wei_series_homogeneous_md_c1_c2_c3()` to data with exact failures are
+  affected; exponential fits are not. To check an old fit, evaluate the new
+  `loglik()` at the old estimate. If the value differs from the one the fit
+  reported, refit. If it matches, the fit was not at a false maximum, but it
+  may still have stopped short of the true one (next item).
+* **Fits could stop short of the maximum and report convergence.** That fault
+  was in the solver of `likelihood.model` before version 1.1.0, which this
+  version requires. The solver now reports `converged = TRUE` only after
+  checking that the estimate is close to a maximum. Install both new versions
+  before refitting.
+* **The power figures in the `model_selection` vignette were wrong.** Both
+  faults above were in the simulation behind it. Of its 1200 general Weibull
+  fits, 276 were at a false maximum: all 200 at a shape CV of 50%, 72 at 30%
+  and 4 at 20%. Another 901 had stopped short of the maximum, which made the
+  test look weaker than it is. All 1200 data sets were drawn again from their
+  original seeds and refitted, and each fit was checked to be at a maximum. The
+  rejection rates of the test for unequal shapes, at n = 500, are:
+
+  | Shape CV | 0% | 5% | 10% | 20% | 30% | 50% |
+  |----------|----|----|-----|-----|-----|-----|
+  | Published before | 0.045 | 0.050 | 0.145 | 0.350 | 0.860 | 1.000 |
+  | Corrected | 0.055 | 0.080 | 0.235 | 0.675 | 0.965 | 1.000 |
+
+  The AIC and BIC table and the guidelines changed with them. If you planned a
+  study with the old figures, it has more power than they said.
+* **Times recorded in very small units gave no standard errors.** Numerical
+  derivatives used a fixed step for parameters below about 2e-5, so a Weibull
+  fit with scales near 1e-6 returned missing standard errors and
+  `converged = FALSE`. The steps now follow the size of each parameter.
 * An exact failure recorded at time zero was dropped in the same way when the
   shapes were above 1. Its log-likelihood is now `-Inf`, because a Weibull
   density with shape above 1 is zero there. Check such rows before fitting.
@@ -42,7 +69,8 @@
   is not a multiple of `delta` gave estimates with a bias that does not shrink
   as the sample grows; simulate and fit again. Other schedules and real data
   are not affected. A failure exactly at `tau` now falls in the interval that
-  ends there.
+  ends there, also when `tau` is a multiple of `delta` only up to rounding, as
+  with `delta = 0.3` and `tau = 0.9`.
 * Two configurations in the `censoring_comparison` vignette used such a
   schedule and have been simulated again. The numbers moved a little and the
   conclusions did not.
@@ -53,8 +81,11 @@
   papers. They now point to Lin, Usher, and Guess (1993) and Craiu and Reiser
   (2006).
 * The README quick start used fields that do not exist and stopped with an
-  error. The README also said a `delta` column could replace `omega`; it
-  cannot.
+  error, and used a `theta` that was never defined. The README also said a
+  `delta` column could replace `omega`; it cannot.
+* The `framework` and `weibull_series` vignettes showed general Weibull fits
+  that had run out of steps before reaching the maximum. They now use
+  `method = "BFGS"` and reach it. No conclusion changed.
 
 # maskedcauses 0.10.0
 

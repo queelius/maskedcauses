@@ -268,7 +268,9 @@ score.wei_series_homogeneous_md_c1_c2_c3 <- function(model, ...) {
         ll_val
       }
 
-      grad_li <- numDeriv::grad(ll_li, par)
+      # Steps proportional to the parameters, whatever the unit of time
+      grad_li <- numDeriv::grad(function(ratio) ll_li(par * ratio),
+                                rep(1, npars)) / par
       scr <- scr + grad_li
     }
 

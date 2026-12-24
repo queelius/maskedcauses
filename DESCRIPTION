@@ -1,6 +1,6 @@
 Package: maskedcauses
 Title: Likelihood Models for Systems with Masked Component Cause of Failure
-Version: 0.10.0
+Version: 0.11.0
 Authors@R: 
     person("Alexander", "Towell", , "lex@metafunctor.com", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0001-6443-9897"))
@@ -27,7 +27,7 @@ Suggests:
 Config/testthat/edition: 3
 Imports:
     stats,
-    likelihood.model,
+    likelihood.model (>= 1.1.0),
     generics,
     numDeriv,
     dist.structure

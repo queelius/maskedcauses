@@ -120,6 +120,11 @@ test_that("observe_periodic: the study end closes the last interval", {
   at_end <- observe_periodic(delta = 10, tau = 100)(100)
   expect_equal(at_end$t, 90)
   expect_equal(at_end$t_upper, 100)
+
+  # 3 * 0.3 is just below 0.9 in floating point
+  decimal <- observe_periodic(delta = 0.3, tau = 0.9)(0.9)
+  expect_equal(decimal$t, 0.6)
+  expect_equal(decimal$t_upper, 0.9)
 })
 
 test_that("observe_periodic: tau=Inf means no right-censoring", {
