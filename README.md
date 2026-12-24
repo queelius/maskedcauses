@@ -47,18 +47,19 @@ library(maskedcauses)
 # Create model and generate data
 model <- exp_series_md_c1_c2_c3()
 gen <- rdata(model)
-df <- gen(theta = c(1.0, 1.1, 0.95), n = 500, tau = 3, p = 0.3)
+theta <- c(1.0, 1.1, 0.95)
+df <- gen(theta, n = 500, tau = 3, p = 0.3)
 
 # Fit via MLE
 solver <- fit(model)
 mle <- solver(df, par = c(1, 1, 1))
-mle$theta.hat   # estimated rates
-mle$sigma       # asymptotic standard errors
+coef(mle)               # estimated rates
+sqrt(diag(vcov(mle)))   # asymptotic standard errors
 
 # Evaluate likelihood functions at the MLE
-loglik(model)(df, par = mle$theta.hat)
-score(model)(df, par = mle$theta.hat)
-hess_loglik(model)(df, par = mle$theta.hat)
+loglik(model)(df, par = coef(mle))
+score(model)(df, par = coef(mle))
+hess_loglik(model)(df, par = coef(mle))
 ```
 
 ## Observation Types
@@ -109,18 +110,20 @@ reduced likelihood depending only on observed data:
 | `t_upper` | Upper bound for interval-censored observations (NA otherwise) |
 | `x1, x2, ..., xm` | Boolean candidate set indicators |
 
-For backwards compatibility, a `delta` column (TRUE/FALSE) is also accepted
-in place of `omega` for exact/right-censored data.
-
 ## Vignettes
 
-Four tutorial vignettes with worked examples and Monte Carlo studies:
+Start with `framework`, which derives the likelihood and tours all three
+models. The others go into detail:
 
 ```r
+vignette("framework", package = "maskedcauses")
 vignette("exponential_series", package = "maskedcauses")
 vignette("weibull_homogeneous_series", package = "maskedcauses")
 vignette("weibull_series", package = "maskedcauses")
+vignette("masked_data_limits", package = "maskedcauses")
 vignette("censoring_comparison", package = "maskedcauses")
+vignette("model_selection", package = "maskedcauses")
+vignette("ecosystem", package = "maskedcauses")
 ```
 
 Browse online at <https://queelius.github.io/maskedcauses/articles/>.

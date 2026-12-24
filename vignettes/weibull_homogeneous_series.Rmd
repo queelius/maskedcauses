@@ -284,7 +284,7 @@ again in closed form.
 In the heterogeneous Weibull model (`wei_series_md_c1_c2_c3`), the system
 survival function $R_{\text{sys}}(t) = \prod_j \exp(-(t/\beta_j)^{k_j})$ does
 not reduce to a single Weibull, so the left- and interval-censored
-contributions require numerical integration via `cubature`. The homogeneous
+contributions require numerical integration via `stats::integrate`. The homogeneous
 constraint $k_j = k$ for all $j$ collapses the product into a single Weibull
 CDF evaluation, and the cause weights $w_{c_i}$ separate from the time
 dependence. This makes the homogeneous model substantially faster and more
@@ -349,7 +349,7 @@ decreasing failure rate ($k = 0.7$), constant ($k = 1.0$), and increasing
 Bernoulli masking with $p = 0.3$, and periodic inspection with approximately
 25% right-censoring.
 
-```{r load-precomputed, include=FALSE, eval=!run_long}
+```{r load-precomputed, include=FALSE}
 results <- readRDS("precomputed_weibull_homogeneous.rds")
 ```
 

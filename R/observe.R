@@ -61,7 +61,9 @@ observe_left_censor <- function(tau) {
 #' Creates an observation functor for periodic inspections at intervals of
 #' \code{delta}. Failures are bracketed between the last inspection before
 #' failure and the first inspection after failure (interval-censored). Systems
-#' surviving past \code{tau} are right-censored.
+#' surviving past \code{tau} are right-censored. The study end \code{tau}
+#' counts as the last inspection, so when it is not a multiple of \code{delta}
+#' the final interval is shorter than the rest.
 #'
 #' @param delta inspection interval (positive numeric)
 #' @param tau study end time (positive numeric or Inf for no right-censoring)
@@ -77,13 +79,21 @@ observe_left_censor <- function(tau) {
 #' obs <- observe_periodic(delta = 10, tau = 100)
 #' obs(25)   # interval: list(t = 20, omega = "interval", t_upper = 30)
 #' obs(150)  # right-censored: list(t = 100, omega = "right", t_upper = NA)
+#'
+#' # Study ends between inspections: the last interval stops at tau
+#' observe_periodic(delta = 10, tau = 25)(22)  # interval from 20 to 25
 observe_periodic <- function(delta, tau = Inf) {
   function(t_true) {
     if (t_true > tau) {
       return(list(t = tau, omega = "right", t_upper = NA_real_))
     }
     lower <- floor(t_true / delta) * delta
-    upper <- lower + delta
+    # Inspection times this close to the study end are the study end: rounding
+    # can put 3 * 0.3 just below 0.9
+    last <- tau - 1e-8 * delta
+    # A failure exactly at tau belongs to the interval that ends there
+    if (lower >= last) lower <- lower - delta
+    upper <- if (lower + delta >= last) tau else lower + delta
     list(t = lower, omega = "interval", t_upper = upper)
   }
 }

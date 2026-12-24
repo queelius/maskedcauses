@@ -237,7 +237,7 @@ The five configurations are:
 | E | 50% exact + 20% right + 15% left + 15% interval | `observe_mixture(...)` |
 
 
-```{r load-precomputed, include=FALSE, eval=!run_long}
+```{r load-precomputed, include=FALSE}
 list2env(readRDS("precomputed_censoring_comparison.rds"), envir = environment())
 ```
 

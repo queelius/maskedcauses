@@ -794,3 +794,42 @@ test_that("Weibull heterogeneous model respects custom lifetime_upper with inter
   ll_val <- ll_fn(df, par = c(1.5, 100, 2.0, 150))
   expect_true(is.finite(ll_val))
 })
+
+
+test_that("an exact failure whose hazard underflows still counts", {
+  # At t = 1 with one candidate, log h = log(k) - k * log(scale) exactly. Here
+  # h itself is 1e-398, which rounds to zero, and the survival term vanishes.
+  df <- data.frame(t = 1, omega = "exact", x1 = TRUE, x2 = FALSE)
+  k <- 400
+  log_h <- log(k) - k * log(10)
+  d_shape <- 1 / k - log(10)
+  d_scale <- -k / 10
+
+  het <- wei_series_md_c1_c2_c3()
+  expect_equal(loglik(het)(df, c(k, 10, k, 20)), log_h)
+  expect_equal(score(het)(df, c(k, 10, k, 20)), c(d_shape, d_scale, 0, 0))
+
+  hom <- wei_series_homogeneous_md_c1_c2_c3()
+  expect_equal(loglik(hom)(df, c(k, 10, 20)), log_h)
+  expect_equal(score(hom)(df, c(k, 10, 20)), c(d_shape, d_scale, 0))
+})
+
+test_that("intervals starting at zero match the closed form at any shape", {
+  # With every component a candidate, the contribution is log P(T <= 1), which
+  # has a closed form for any mix of shapes. Shapes below 1 make the hazard
+  # unbounded at zero.
+  log_cdf <- function(par) log(-expm1(-sum((1 / par[c(2, 4)])^par[c(1, 3)])))
+  model <- wei_series_md_c1_c2_c3()
+  left <- data.frame(t = 1, omega = "left", x1 = TRUE, x2 = TRUE)
+  interval <- data.frame(t = 0, t_upper = 1, omega = "interval",
+                         x1 = TRUE, x2 = TRUE)
+
+  for (shape in c(0.2, 0.5, 0.8, 1.5)) {
+    par <- c(shape, 2, 1.5, 3)
+    hessian <- numDeriv::hessian(log_cdf, par)
+    for (df in list(left, interval)) {
+      expect_equal(loglik(model)(df, par), log_cdf(par))
+      expect_equal(hess_loglik(model)(df, par), hessian, tolerance = 1e-5)
+    }
+  }
+})

@@ -126,12 +126,9 @@ loglik.wei_series_homogeneous_md_c1_c2_c3 <- function(model, ...) {
 
         if (d$omega[i] == "exact") {
           cind <- d$C[i, ]
-          hazard_sum <- sum(
-            k / scales[cind] * (d$t[i] / scales[cind])^(k - 1)
+          ll <- ll + log_sum_exp(
+            log_weibull_hazard(d$t[i], k, scales[cind])
           )
-          if (hazard_sum > 0) {
-            ll <- ll + log(hazard_sum)
-          }
         }
       } else if (d$omega[i] == "left") {
         # log(w_c) + log(1 - exp(-(tau/beta_sys)^k))
@@ -224,21 +221,15 @@ score.wei_series_homogeneous_md_c1_c2_c3 <- function(model, ...) {
 
         if (d$omega[i] == "exact") {
           cind <- d$C[i, ]
-          if (any(cind)) {
-            u_km1 <- u[cind]^(k - 1)
-            h_j <- k / scales[cind] * u_km1
-            sum_h <- sum(h_j)
+          log_h <- log_weibull_hazard(d$t[i], k, scales[cind])
+          # Share of the candidate hazard due to each candidate component
+          share <- exp(log_h - log_sum_exp(log_h))
 
-            if (sum_h > 0) {
-              # d(h_j)/dk = (1/scale_j) * u_j^(k-1) * (1 + k * log(u_j))
-              dh_dk <- (1 / scales[cind]) * u_km1 * (1 + k * log(u[cind]))
-              shape_score <- shape_score + sum(dh_dk) / sum_h
+          # d(log h_j)/dk = 1/k + log(u_j)
+          shape_score <- shape_score + sum(share * (1 / k + log(u[cind])))
 
-              # d(h_j)/d(scale_j) = -k * h_j / scale_j
-              dh_dscale <- -k * h_j / scales[cind]
-              scale_scores[cind] <- scale_scores[cind] + dh_dscale / sum_h
-            }
-          }
+          # d(log h_j)/d(scale_j) = -k / scale_j
+          scale_scores[cind] <- scale_scores[cind] - share * k / scales[cind]
         }
       }
     }
@@ -277,7 +268,9 @@ score.wei_series_homogeneous_md_c1_c2_c3 <- function(model, ...) {
         ll_val
       }
 
-      grad_li <- numDeriv::grad(ll_li, par)
+      # Steps proportional to the parameters, whatever the unit of time
+      grad_li <- numDeriv::grad(function(ratio) ll_li(par * ratio),
+                                rep(1, npars)) / par
       scr <- scr + grad_li
     }
 

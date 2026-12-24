@@ -25,6 +25,11 @@ extract_model_defaults <- function(model) {
 #' differentiation of the score function. Used by Weibull models which compute
 #' score analytically but need numerical Hessian.
 #'
+#' The step for each parameter is proportional to that parameter, so the result
+#' does not depend on the unit of time. `numDeriv` alone uses a fixed step for
+#' values below about 2e-5, which is longer than such a scale parameter. All
+#' parameters must be positive.
+#'
 #' @param score_fn score function returned by score.* method
 #' @param model likelihood model object (for extracting defaults)
 #' @return function(df, par, ...) that computes the Hessian matrix
@@ -37,14 +42,43 @@ make_numeric_hessian <- function(score_fn, model) {
            omega = defaults$omega,
            candset = defaults$candset, ...) {
     # Use Richardson extrapolation of order 6 for numerical stability
-    numDeriv::jacobian(
-      func = function(theta) {
-        score_fn(df, theta, lifetime, lifetime_upper, omega, candset)
+    jac <- numDeriv::jacobian(
+      func = function(ratio) {
+        score_fn(df, par * ratio, lifetime, lifetime_upper, omega, candset)
       },
-      x = par,
+      x = rep(1, length(par)),
       method.args = list(r = 6)
     )
+    sweep(jac, 2, par, "/")
   }
+}
+
+#' Log hazard of Weibull components at a failure time
+#'
+#' Evaluated on the log scale because `(t / scale)^(shape - 1)` underflows to
+#' zero, or overflows, at parameter values an optimizer can easily visit.
+#'
+#' @param t a single failure time
+#' @param shapes shape parameters, or one shape shared by all components
+#' @param scales scale parameters
+#' @return vector of log hazards, one per component
+#' @keywords internal
+log_weibull_hazard <- function(t, shapes, scales) {
+  power <- (shapes - 1) * log(t / scales)
+  # 0 * log(0): the hazard is constant when the shape is 1, even at t = 0
+  power[is.nan(power)] <- 0
+  log(shapes) - log(scales) + power
+}
+
+#' Log of a sum of exponentials
+#'
+#' @param x numeric vector of logarithms
+#' @return `log(sum(exp(x)))`, computed without overflow or underflow
+#' @keywords internal
+log_sum_exp <- function(x) {
+  top <- max(x)
+  if (is.infinite(top)) return(top)
+  top + log(sum(exp(x - top)))
 }
 
 # Masking condition assumption strings (shared across all models)
@@ -95,6 +129,9 @@ extract_model_data <- function(df, lifetime, omega, candset,
   if (is.null(cmat) || ncol(cmat) == 0) {
     stop("no candidate set found for candset prefix '", candset, "'")
   }
+  # Rows of this matrix select components. Data read from a file often codes
+  # candidate sets as 0/1, which would index by position instead.
+  storage.mode(cmat) <- "logical"
   m <- ncol(cmat)
 
   # Read and validate omega column

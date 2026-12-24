@@ -28,9 +28,9 @@ respect to parameter vector (shape_1, scale_1, ..., shape_m, scale_m)
 for masked data with candidate sets that satisfy conditions C1, C2, and C3.
 }
 \details{
-Uses a hybrid approach: analytical score for exact and right-censored
-observations, numerical gradient (via numDeriv) for left-censored and
-interval-censored observations.
+Exact and right-censored observations have an analytical score. For left- and
+interval-censored observations the derivative of the integrand is analytical
+and is integrated numerically (via stats::integrate).
 }
 \examples{
 \donttest{

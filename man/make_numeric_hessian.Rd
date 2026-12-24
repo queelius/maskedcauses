@@ -19,4 +19,10 @@ Factory function for creating Hessian functions using numerical
 differentiation of the score function. Used by Weibull models which compute
 score analytically but need numerical Hessian.
 }
+\details{
+The step for each parameter is proportional to that parameter, so the result
+does not depend on the unit of time. \code{numDeriv} alone uses a fixed step for
+values below about 2e-5, which is longer than such a scale parameter. All
+parameters must be positive.
+}
 \keyword{internal}

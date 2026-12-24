@@ -18,9 +18,6 @@ knitr::opts_chunk$set(
   comment = "#>",
   fig.align = "center")
 
-# Set to TRUE to regenerate long-running simulation results
-run_long <- FALSE
-
 library(maskedcauses)
 old_opts <- options(digits = 4)
 ```
@@ -329,135 +326,59 @@ $z_1, \ldots, z_m$ are fixed offsets with mean 0 and standard deviation 1.
 
 | CV | Meaning |
 |----|---------|
-| 0% | All shapes equal --- homogeneous model is correct |
-| 5--10% | Mild heterogeneity --- hard to detect |
-| 20--30% | Moderate heterogeneity --- detectable with adequate $n$ |
-| 50% | Strong heterogeneity --- reliably detected |
+| 0% | All shapes equal: 1.5 each. The homogeneous model is correct |
+| 5% | Shapes from 1.41 to 1.59 |
+| 10% | Shapes from 1.31 to 1.69 |
+| 20% | Shapes from 1.12 to 1.88 |
+| 30% | Shapes from 0.93 to 2.07 |
+| 50% | Shapes from 0.55 to 2.45 |
 
 Other settings: $n = 500$ observations, $p = 0.2$ (masking probability),
 right-censoring at the 80th percentile of the system lifetime under the
 homogeneous baseline, $\alpha = 0.05$.
 
-```{r load-precomputed-mc, include=FALSE, eval=!run_long}
+```{r load-precomputed-mc, include=FALSE}
 mc_data <- readRDS("precomputed_model_selection.rds")
 ```
 
-```{r mc-setup, eval=run_long}
-set.seed(42)
+There are 200 data sets at each level, 1200 in all, and three models are fitted
+to each. The script
+[`generate_model_selection_data.R`](https://github.com/queelius/maskedcauses/blob/master/vignettes/generate_model_selection_data.R)
+in the package source does this. Fitting so many data sets with `fit()` takes
+about a day of computing, so the script uses a faster version of the same
+likelihood, starts every fit from several points, and then checks each
+result against the package: `loglik()` must return the same value at the
+estimate, and `score()` must be zero there. The `Converged` column below counts
+the data sets that passed.
 
-m <- 5
-base_k <- 1.5
-base_scales <- c(300, 400, 500, 600, 700)
-cv_levels <- c(0, 0.05, 0.10, 0.20, 0.30, 0.50)
-n_reps <- 200
-n_obs <- 500
-p_mask <- 0.2
-alpha <- 0.05
+In 8 of the 200 data sets at CV = 50%, component 5 was never the only suspect,
+and the best general fit gives it practically no chance of failing during the
+study. Its shape and scale then have no finite estimate, but the maximised
+log-likelihood is still defined, and so is the test.
 
-# Fixed offsets: mean 0, sd 1
-offsets <- c(-2, -1, 0, 1, 2)
-offsets <- offsets / sd(offsets)
+**Earlier versions of this vignette showed lower power.** Their fits had often
+not reached the maximum. At CV = 20%, for example, they gave a rejection rate
+of 0.35. The package's `NEWS.md` explains what was wrong.
 
-# Right-censoring time (based on homogeneous baseline at CV = 0)
-beta_sys <- wei_series_system_scale(base_k, base_scales)
-tau <- qweibull(0.8, shape = base_k, scale = beta_sys)
+The seed of every data set is stored next to the results, in
+`precomputed_model_selection.rds`. To draw one again and fit it with the
+package:
 
-# Models and solvers
-model_exp <- exp_series_md_c1_c2_c3()
-model_hom <- wei_series_homogeneous_md_c1_c2_c3()
-model_het <- wei_series_md_c1_c2_c3()
+```{r mc-one, eval=FALSE}
+ps <- readRDS("precomputed_model_selection.rds")$power_study
+row <- subset(ps, cv == 0.20 & rep == 1)
 
-solver_exp <- fit(model_exp)
-solver_hom <- fit(model_hom)
-solver_het <- fit(model_het)
+offsets <- c(-2, -1, 0, 1, 2) / sd(c(-2, -1, 0, 1, 2))
+theta <- as.numeric(rbind(1.5 * (1 + row$cv * offsets), theta_hom[-1]))
+set.seed(row$seed)
+df_r <- rdata(model_het)(theta, n = 500, p = 0.2,
+                         observe = observe_right_censor(tau = tau))
 
-gen_het <- rdata(model_het)
-
-np_exp <- m
-np_hom <- m + 1
-np_het <- 2 * m
-```
-
-```{r mc-run, eval=run_long, cache=TRUE, warning=FALSE, message=FALSE}
-results_list <- vector("list", length(cv_levels) * n_reps)
-idx <- 1
-
-for (cv in cv_levels) {
-  shapes <- base_k * (1 + cv * offsets)
-  theta <- as.numeric(rbind(shapes, base_scales))
-
-  for (r in seq_len(n_reps)) {
-    df_r <- gen_het(theta, n = n_obs, p = p_mask,
-                    observe = observe_right_censor(tau = tau))
-
-    row <- list(cv = cv, rep = r,
-                reject_het_vs_hom = NA, reject_hom_vs_exp = NA,
-                ll_exp = NA, ll_hom = NA, ll_het = NA,
-                aic_exp = NA, aic_hom = NA, aic_het = NA,
-                bic_exp = NA, bic_hom = NA, bic_het = NA,
-                converged_all = FALSE)
-
-    tryCatch({
-      fe <- solver_exp(df_r, par = rep(0.002, m), method = "Nelder-Mead")
-
-      # Two-phase for hom: Nelder-Mead warm-up -> L-BFGS-B refinement
-      fh_nm <- solver_hom(df_r, par = c(1, rep(500, m)),
-                           method = "Nelder-Mead",
-                           control = list(maxit = 5000))
-      fh <- solver_hom(df_r, par = fh_nm$par,
-                        method = "L-BFGS-B", lower = rep(1e-6, np_hom))
-
-      # Two-phase for het: warm-start from hom, Nelder-Mead -> L-BFGS-B
-      het_start <- as.numeric(rbind(rep(fh$par[1], m), fh$par[-1]))
-      fw_nm <- solver_het(df_r, par = het_start,
-                           method = "Nelder-Mead",
-                           control = list(maxit = 10000))
-      fw <- solver_het(df_r, par = fw_nm$par,
-                        method = "L-BFGS-B", lower = rep(1e-6, np_het))
-
-      if (fe$converged && fh$converged && fw$converged) {
-        row$ll_exp <- fe$loglik
-        row$ll_hom <- fh$loglik
-        row$ll_het <- fw$loglik
-
-        row$aic_exp <- -2 * fe$loglik + 2 * np_exp
-        row$aic_hom <- -2 * fh$loglik + 2 * np_hom
-        row$aic_het <- -2 * fw$loglik + 2 * np_het
-
-        row$bic_exp <- -2 * fe$loglik + log(n_obs) * np_exp
-        row$bic_hom <- -2 * fh$loglik + log(n_obs) * np_hom
-        row$bic_het <- -2 * fw$loglik + log(n_obs) * np_het
-
-        LRT_het <- -2 * (fh$loglik - fw$loglik)
-        LRT_hom <- -2 * (fe$loglik - fh$loglik)
-
-        row$reject_het_vs_hom <- pchisq(LRT_het, df = m - 1,
-                                          lower.tail = FALSE) < alpha
-        row$reject_hom_vs_exp <- pchisq(LRT_hom, df = 1,
-                                          lower.tail = FALSE) < alpha
-        row$converged_all <- TRUE
-      }
-    }, error = function(e) NULL)
-
-    results_list[[idx]] <- row
-    idx <- idx + 1
-  }
-
-  cat(sprintf("CV = %.0f%% complete\n", cv * 100))
-}
-
-power_study <- do.call(rbind, lapply(results_list, as.data.frame))
-```
-
-```{r mc-save, eval=run_long, include=FALSE}
-mc_data <- list(
-  power_study = power_study,
-  config = list(m = m, n = n_obs, p = p_mask, tau = tau,
-                n_reps = n_reps, alpha = alpha,
-                base_k = base_k, base_scales = base_scales,
-                offsets = offsets)
-)
-saveRDS(mc_data, "precomputed_model_selection.rds")
+hom_r <- fit(model_hom)(df_r, par = c(1, rep(500, m)),
+                        control = list(maxit = 5000))
+het_r <- fit(model_het)(df_r, control = list(maxit = 10000),
+                        par = as.numeric(rbind(coef(hom_r)[1], coef(hom_r)[-1])))
+c(hom_r$loglik - row$ll_hom, het_r$loglik - row$ll_het)  # both near 0
 ```
 
 
@@ -506,13 +427,43 @@ legend("right",
 grid()
 ```
 
-At CV = 0% (no heterogeneity), the rejection rate of the shape heterogeneity
-test should be near the nominal level $\alpha = 0.05$ --- the Type I error rate.
-As CV increases, the power rises, eventually reaching near 1 at CV = 50%.
+The power of the heterogeneity test rises from 8% at CV = 5% to 24% at 10%,
+68% at 20% and 97% at 30%. At 50% it rejected in every data set. With 200 data
+sets per level, these figures are uncertain by up to 7 percentage points either
+way.
 
-The aging test (hom vs exp) maintains high rejection rates across all CV levels,
-because the baseline shape $\bar{k} = 1.5$ is far from 1 regardless of how much
-the individual shapes vary around it.
+The aging test rejects in every data set except at CV = 30%, where it rejects
+in 81%. There the shapes run from 0.93 to 2.07. The components with low shapes
+also have the shortest scales, so they cause most failures, and the best common
+shape comes out near 1. A common shape near 1 does not mean that nothing ages.
+In 36 of the 38 data sets where the aging test did not reject, the
+heterogeneity test had already rejected, so the cascade would not have reached
+this step. At CV = 50% the best common shape is about 0.75, and the aging test
+rejects again, now in the direction of falling hazard.
+
+## Check at CV = 0
+
+When all shapes are equal, the statistic should follow a $\chi^2_4$
+distribution, and the test should reject in 5% of data sets.
+
+```{r mc-null}
+null <- ps_conv[ps_conv$cv == 0, ]
+lrt_null <- 2 * (null$ll_het - null$ll_hom)
+
+probs <- c(0.25, 0.50, 0.75, 0.90, 0.95)
+knitr::kable(rbind(Simulated = quantile(lrt_null, probs),
+                   `Chi-square, 4 df` = qchisq(probs, df = 4)),
+             digits = 2, caption = "Quantiles of the LRT statistic at CV = 0")
+
+cat(sprintf("Mean %.2f (expected 4), rejection rate %.3f (expected 0.05)\n",
+            mean(lrt_null), mean(null$reject_het_vs_hom)))
+cat(sprintf("Kolmogorov-Smirnov p-value: %.2f\n",
+            ks.test(lrt_null, "pchisq", df = 4)$p.value))
+```
+
+The simulated quantiles are slightly above the $\chi^2_4$ quantiles. The
+difference is within what 200 data sets can show by chance, and the rejection
+rate is close to 5%.
 
 
 ## AIC/BIC model selection accuracy
@@ -544,6 +495,12 @@ knitr::kable(aic_correct, digits = 3, row.names = FALSE,
              col.names = c("Shape CV (%)", "AIC Correct", "BIC Correct"))
 ```
 
+AIC finds the heterogeneous model in 76% of data sets at CV = 20% and in 98% at
+CV = 30%. The price is that it also picks it in about 10% of data sets when the
+shapes are equal. BIC never does that here, but it misses the heterogeneous
+model in 95% of data sets at CV = 20% and in about half at 30%. In some of the
+latter it picks the exponential model.
+
 
 Practical Guidelines {#guidelines}
 ===================================
@@ -551,27 +508,38 @@ Practical Guidelines {#guidelines}
 Based on the Monte Carlo study and general theory, we offer the following
 recommendations for practitioners:
 
-| Shape CV | LRT Power | Recommended Approach |
+| Shape CV | LRT power | Recommended approach |
 |----------|-----------|---------------------|
-| 0% (identical) | $\sim\alpha$ (nominal) | Homogeneous Weibull --- no benefit to extra parameters |
-| $< 10\%$ | Low ($< 20\%$) | Prefer homogeneous --- heterogeneity is undetectable |
-| 10--25% | Moderate | Run the cascade; decision depends on $n$ and censoring |
-| $> 25\%$ | High ($> 80\%$) | Heterogeneous Weibull --- shape differences are reliably detected |
+| 0% (identical) | 5% (the level $\alpha$) | Homogeneous Weibull: the extra parameters bring nothing |
+| Up to 10% | Low (below 25%) | The data will usually not show the difference. The homogeneous model is a reasonable choice |
+| 10--30% | From 24% to 97% | Run the cascade. The outcome depends on $n$, masking and censoring |
+| Above 30% | High (above 95%) | Heterogeneous Weibull: such differences are reliably detected |
 
-**The aging test is almost always decisive.** When the true common shape is far
-from 1, even moderate sample sizes ($n \geq 200$) overwhelmingly reject the
-exponential model. The choice between exponential and Weibull is rarely
-ambiguous.
+The power column holds for this design, with $n = 500$ and $m = 5$. The CV here
+is that of the true shapes. The CV of estimated shapes is larger, because it
+includes estimation error, so do not look it up in this table.
 
-**The heterogeneity test is the crux.** Power depends strongly on how different
-the component shapes are. With $n = 500$ and $m = 5$, the test has good power
-for CV $\geq 25\%$ but is nearly blind to CV $< 10\%$. Practitioners should
-consider:
+**A test that does not reject is not evidence of equal shapes.** At CV = 10%
+the test misses the difference in about three of four data sets. Larger samples
+find it: power grows with $n$ at any CV above 0.
 
-- Increasing sample size if moderate heterogeneity is suspected
-- Reducing censoring to provide more information per observation
-- Using AIC/BIC as complementary criteria --- BIC tends to favor simpler models
-  while AIC is more sensitive to heterogeneity
+**The aging test is clear when all shapes are well away from 1 on the same
+side.** At CV up to 20% it rejected in every data set. When some shapes are
+below 1 and others above, the common shape can land near 1. Test heterogeneity
+first, as the cascade does.
+
+**Try more than one starting point for the heterogeneous fit.** Its likelihood
+can have a second, lower maximum in which two components swap roles. We refitted
+504 of the simulated data sets with `fit()`, starting from the homogeneous fit.
+One stopped at such a maximum, 0.5 log-likelihood units too low. All 504 gave
+the same test decision as the table above.
+
+**The heterogeneity test is the harder one.** To improve it:
+
+- Increase the sample size if moderate heterogeneity is suspected
+- Reduce censoring and masking, so that each observation says more
+- Look at AIC and BIC too. BIC favors simpler models, while AIC is more
+  sensitive to heterogeneity
 
 For extensive sensitivity analysis varying $n$, $m$, $p$, and censoring
 schemes, see the companion paper on model selection for masked series systems.

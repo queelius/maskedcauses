@@ -110,6 +110,23 @@ test_that("observe_periodic: right-censored when t_true > tau", {
   expect_true(is.na(result$t_upper))
 })
 
+test_that("observe_periodic: the study end closes the last interval", {
+  # Study ends between inspections: the unit was last seen at 25, not 30
+  off_grid <- observe_periodic(delta = 10, tau = 25)(22)
+  expect_equal(off_grid$t, 20)
+  expect_equal(off_grid$t_upper, 25)
+
+  # A failure exactly at the study end needs an interval of positive length
+  at_end <- observe_periodic(delta = 10, tau = 100)(100)
+  expect_equal(at_end$t, 90)
+  expect_equal(at_end$t_upper, 100)
+
+  # 3 * 0.3 is just below 0.9 in floating point
+  decimal <- observe_periodic(delta = 0.3, tau = 0.9)(0.9)
+  expect_equal(decimal$t, 0.6)
+  expect_equal(decimal$t_upper, 0.9)
+})
+
 test_that("observe_periodic: tau=Inf means no right-censoring", {
   obs <- observe_periodic(delta = 10, tau = Inf)
   result <- obs(9999)
