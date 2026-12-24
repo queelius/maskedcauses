@@ -22,6 +22,10 @@ likelihood.model::fim
 #' @export
 likelihood.model::rdata
 
+#' @importFrom likelihood.model likelihood_interval
+#' @export
+likelihood.model::likelihood_interval
+
 #' @importFrom generics fit
 #' @export
 generics::fit
