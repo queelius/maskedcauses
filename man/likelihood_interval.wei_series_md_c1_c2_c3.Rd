@@ -91,8 +91,9 @@ The level is approximate. It rests on the chi-squared distribution of the
 likelihood ratio in large samples.
 
 Each limit takes many refits. In the general Weibull model with left-censored
-or interval-censored rows, expect several seconds for one quantity of one
-component, and more if the best shape is very large or very small.
+or interval-censored rows, one quantity of one component usually takes from a
+few seconds to half a minute. A handful of distinct rows can take minutes,
+because the likelihood is then nearly flat.
 
 With left-censored rows the upper limit of a scale or mean life can be \code{Inf}
 even for a component that the data do need. A component with a tiny shape and a

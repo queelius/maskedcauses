@@ -70,8 +70,8 @@ masking the likelihood often has several maxima. A search with few starts can
 miss the best one and report a component as not needed when it is.
 
 Left-censored and interval-censored rows need numerical integration in the
-general Weibull model. A few dozen of them take a few seconds, or longer if the
-best shape is very large or very small.
+general Weibull model. A few dozen of them usually take seconds. A handful of
+distinct rows can take a minute, because the likelihood is then nearly flat.
 }
 \section{Unbounded likelihoods}{
 
