@@ -42,7 +42,8 @@ shape_group.wei_series_md_c1_c2_c3 <- function(model, m) seq_len(m)
 #'   failed, or `Inf`), `exact`, `failed`, `log_time` (log of a typical time for
 #'   the row, which sets the scale of the search), `weight` (number of rows) and
 #'   `cand` (candidate sets), together with `log_end` (log of the largest finite
-#'   time in the data) and `shape_group`
+#'   time in the data), `cap` (the largest log shape and log scale the search may
+#'   use) and `shape_group`
 #' @noRd
 component_problem <- function(model, data) {
   defaults <- extract_model_defaults(model)
@@ -54,6 +55,7 @@ component_problem <- function(model, data) {
   interval <- d$omega == "interval"
   upper[interval] <- d$t_upper[interval]
   if (anyNA(c(lower, upper))) stop("recorded times must not be missing")
+  if (any(lower < 0)) stop("recorded times must not be negative")
 
   failed <- d$omega != "right"
 
@@ -72,12 +74,17 @@ component_problem <- function(model, data) {
   # A unit watched for no time at all says nothing
   first <- which(!duplicated(key) & (failed | lower > 0))
   recorded <- c(lower, upper)
+  # The integrals for left and interval rows need a scale that a double can hold,
+  # and fail for shapes above about 1e6. Exact and right rows have no such limits,
+  # but all rows must see the same parameters.
+  integrated <- any(failed & !exact)
   list(
     lower = lower[first], upper = upper[first], exact = exact[first],
     failed = failed[first], log_time = log(time)[first],
     weight = as.numeric(table(factor(key, levels = key[first]))),
     cand = cand[first, , drop = FALSE],
     log_end = log(max(recorded[is.finite(recorded)])),
+    cap = if (integrated) c(shape = log(1e5), scale = 690) else c(shape = Inf, scale = Inf),
     shape_group = shape_group(model, d$m)
   )
 }
@@ -187,21 +194,101 @@ component_loglik <- function(problem, log_shape, log_scale) {
     d_scale <- d_scale - colSums(share) * shape
   }
 
-  scale <- exp(pmin(log_scale, 690))
-  for (i in which(!point)) {
-    window <- function(f) {
-      tryCatch(f(problem$lower[i], problem$upper[i], shape, scale,
-                 problem$cand[i, ]), error = function(e) NULL)
-    }
-    prob <- window(wei_series_prob)
-    grad <- window(wei_series_prob_score)
-    # Integration fails only at extreme values, far from any maximum
-    if (is.null(grad) || !isTRUE(prob > 0)) return(list(value = -Inf))
-    value <- value + problem$weight[i] * log(prob)
-    d_shape <- d_shape + problem$weight[i] * grad$shapes * shape
-    d_scale <- d_scale + problem$weight[i] * grad$scales * scale
+  if (!all(point)) {
+    window <- window_loglik(problem, which(!point), shape, log_scale)
+    value <- value + window$value
+    d_shape <- d_shape + window$d_shape
+    d_scale <- d_scale + window$d_scale
   }
   list(value = value, d_shape = d_shape, d_scale = d_scale)
+}
+
+
+# Nodes and weights of the 12-point Gauss-Legendre rule on (-1, 1)
+gauss_legendre <- local({
+  k <- 1:11
+  jacobi <- matrix(0, 12, 12)
+  jacobi[cbind(k, k + 1)] <- jacobi[cbind(k + 1, k)] <- k / sqrt(4 * k^2 - 1)
+  e <- eigen(jacobi, symmetric = TRUE)
+  list(node = e$values, weight = 2 * e$vectors[1, ]^2)
+})
+
+#' Log-likelihood and gradient of left-censored and interval-censored rows
+#'
+#' The same probabilities as [wei_series_prob()], for all rows at once. In log
+#' time the density of a failure from component j is k_j H_j S, where H_j is the
+#' cumulative hazard exp(k_j (x - log scale_j)). It changes quickly only near
+#' log scale_j, where S falls, and at the ends of a row's window, over distances
+#' of order 1 / k_j. The panels are cut finely there. They are shared by all
+#' rows, so each function is evaluated once per node.
+#'
+#' @param problem result of `component_problem()`
+#' @param rows indices of the rows
+#' @param shape,log_scale vectors with one entry per component
+#' @return as `component_loglik()`
+#' @noRd
+window_loglik <- function(problem, rows, shape, log_scale) {
+  m <- length(shape)
+  impossible <- list(value = -Inf, d_shape = numeric(m), d_scale = numeric(m))
+  start <- log(problem$lower[rows])
+  # Survival is zero in floating point once a cumulative hazard passes 750
+  end <- pmin(log(problem$upper[rows]), min(log_scale + log(750) / shape))
+  if (!all(end > start)) return(impossible)
+
+  # A row that starts at time 0 starts where every component is still negligible,
+  # next to its own probability of failing by the end
+  zero <- start == -Inf
+  if (any(zero)) {
+    onset <- outer(end[zero], log_scale, pmin) - rep(37 / shape, each = sum(zero))
+    start[zero] <- do.call(pmin, as.data.frame(onset))
+  }
+
+  onset <- c(-37, -24, -16, -11, -8, -6, -4.5, -3, -2, -1, 0, 0.7, 1.3, 1.9, 2.5,
+             3.1, 3.7, 4.4, 5.2, 6)
+  before <- c(-24, -16, -11, -8, -5.5, -3.5, -1.7)
+  after <- c(1.5, 4, 9, 18, 37)
+  last <- unique(end)
+  first <- unique(start)
+  cuts <- lapply(seq_len(m), function(j) {
+    # Between -3 and 1 the cuts around log scale_j are fine enough for the ends
+    early <- last[shape[j] * (last - log_scale[j]) < -3]
+    hazard <- exp(shape[j] * (first - log_scale[j]))
+    late <- hazard > 1
+    c(log_scale[j] + onset / shape[j], outer(before / shape[j], early, "+"),
+      outer(after / shape[j], hazard[late], "/") + rep(first[late], each = length(after)))
+  })
+  cuts <- unlist(cuts)
+  cuts <- sort(unique(c(first, last, cuts[cuts > min(first) & cuts < max(last)])))
+  n <- length(cuts) - 1
+  half <- diff(cuts) / 2
+  nodes <- length(gauss_legendre$node)
+  x <- rep(cuts[-1] - half, each = nodes) + as.vector(outer(gauss_legendre$node, half))
+
+  y <- outer(x, log_scale, "-") * rep(shape, each = length(x))
+  cum <- exp(y)
+  mass <- cum * (exp(-rowSums(cum)) * as.vector(outer(gauss_legendre$weight, half))) *
+    rep(shape, each = length(x))
+
+  # Sum over the nodes in each row's window
+  inside <- (outer(start, cuts[-(n + 1)], "<=") & outer(end, cuts[-1], ">=")) + 0
+  over_window <- function(f) inside %*% colSums(array(f, c(nodes, n, NCOL(f))))
+  cand <- problem$cand[rows, , drop = FALSE]
+  cause <- over_window(mass)
+  prob <- rowSums(cause * cand)
+  if (!all(prob > 0)) return(impossible)
+
+  weight <- problem$weight[rows] / prob
+  tilt <- over_window(mass * y)
+  d_shape <- d_scale <- numeric(m)
+  for (j in seq_len(m)) {
+    lost <- mass * cum[, j]
+    d_shape[j] <- sum(weight * (cand[, j] * (cause[, j] + tilt[, j]) -
+                                  rowSums(over_window(lost * y[, j]) * cand)))
+    d_scale[j] <- shape[j] * sum(weight * (rowSums(over_window(lost) * cand) -
+                                             cand[, j] * cause[, j]))
+  }
+  list(value = sum(problem$weight[rows] * log(prob)), d_shape = d_shape,
+       d_scale = d_scale)
 }
 
 
@@ -227,12 +314,14 @@ pin_quantity <- function(problem, j, quantity, value) {
 #' @param u search vector
 #' @param pin `NULL` or a result of `pin_quantity()`
 #' @return list with `log_shape`, `log_scale`, the derivative `scale_slope` of
-#'   each log scale in its log shape, and `u` with the pinned element filled in
+#'   each log scale in its log shape, `moves` (a list of two logical vectors:
+#'   which shapes and scales are below their cap and so respond to `u`), and `u`
+#'   with the pinned element filled in
 #' @noRd
 component_parameters <- function(problem, u, pin = NULL) {
   group <- problem$shape_group
   if (!is.null(pin) && pin$quantity == "shape") u[pin$index] <- pin$value
-  log_shape <- c(0, u)[group + 1]
+  log_shape <- pmin(c(0, u)[group + 1], problem$cap[["shape"]])
   shape <- exp(log_shape)
 
   # log of the sum of w * t^shape, and the mean of log(t) under those weights
@@ -251,8 +340,10 @@ component_parameters <- function(problem, u, pin = NULL) {
     scale_slope[j] <- if (mean_life) digamma(1 + 1 / shape[j]) / shape[j] else 0
     u[pin$index] <- exp((log_total[j] - shape[j] * log_scale[j]) / 2)
   }
-  list(log_shape = log_shape, log_scale = log_scale, scale_slope = scale_slope,
-       u = u)
+  cap <- problem$cap
+  moves <- list(shape = log_shape < cap[["shape"]], scale = log_scale < cap[["scale"]])
+  list(log_shape = log_shape, log_scale = pmin(log_scale, cap[["scale"]]),
+       scale_slope = scale_slope, moves = moves, u = u)
 }
 
 # log(mean life / scale) of a Weibull component
@@ -290,6 +381,16 @@ maximize_problem <- function(problem, starts, pin = NULL) {
   }
   n_shapes <- max(group)
   free <- setdiff(seq_len(n_shapes + m), pin$index)
+  # The first step of BFGS is as long as the gradient, which grows with the number
+  # of systems. Without this scale it can throw every shape to zero.
+  systems <- sum(problem$weight)
+  # Evaluations with integrals are slow. The looser rule gives up about 1e-5 of the
+  # log-likelihood when a shape heads for infinity, and nothing to speak of otherwise.
+  effort <- if (any(problem$failed & !problem$exact)) {
+    list(maxit = 500, reltol = 1e-9)
+  } else {
+    list(maxit = 1000, reltol = 1e-12)
+  }
 
   last <- NULL
   evaluate <- function(v) {
@@ -304,9 +405,10 @@ maximize_problem <- function(problem, starts, pin = NULL) {
   }
   gradient <- function(v) {
     at <- evaluate(v)
-    by_shape <- at$d_shape + at$d_scale * at$scale_slope
+    d_scale <- at$d_scale * at$moves$scale
+    by_shape <- (at$d_shape + d_scale * at$scale_slope) * at$moves$shape
     root <- at$u[n_shapes + seq_len(m)]
-    by_root <- ifelse(root == 0, 0, -2 * at$d_scale / exp(at$log_shape) / root)
+    by_root <- ifelse(root == 0, 0, -2 * d_scale / exp(at$log_shape) / root)
     g <- c(vapply(seq_len(n_shapes), function(s) sum(by_shape[group == s]),
                   numeric(1)), by_root)
     # The shape of an idle component has a gradient like 1e-160. BFGS divides by
@@ -321,7 +423,7 @@ maximize_problem <- function(problem, starts, pin = NULL) {
       # A search that breaks down costs one starting point, not the whole result
       v <- tryCatch(
         optim(v, function(v) -evaluate(v)$value, gradient, method = "BFGS",
-              control = list(maxit = 1000, reltol = 1e-12))$par,
+              control = c(effort, fnscale = systems))$par,
         error = function(e) v
       )
     }

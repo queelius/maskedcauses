@@ -63,6 +63,20 @@ test_that("an inspection long after the failure does not mislead the search", {
   }
 })
 
+test_that("the maximum for systems inspected only once is attained", {
+  # A search that let the shapes fall towards 0 reported -6.997 here, more than
+  # any parameters give
+  data <- data.frame(
+    t = c(20, 40, 40, 60, 60, 80, 80, 100, 100, 120, 120, 140),
+    x1 = seq_len(12) %in% c(3, 6, 8, 11), x2 = seq_len(12) %in% c(4, 9, 11, 12)
+  )
+  data$omega <- ifelse(data$x1 | data$x2, "left", "right")
+  solution <- optim(log(c(1, 100, 1, 100)),
+                    function(u) -loglik(general)(data, exp(u)), method = "BFGS")
+  expect_equal(drop1(general, data = data)$loglik[1], -solution$value,
+               tolerance = 1e-6)
+})
+
 test_that("the likelihood is called unbounded exactly when it is", {
   failures <- function(t, sets, omega = "exact") {
     data <- data.frame(t = t, omega = omega)

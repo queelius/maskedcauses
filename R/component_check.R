@@ -32,9 +32,9 @@
 #' masking the likelihood often has several maxima. A search with few starts can
 #' miss the best one and report a component as not needed when it is.
 #'
-#' Left-censored and interval-censored rows are slow for the general Weibull
-#' model, because each needs numerical integration. With two components and ten
-#' different rows of that kind, expect about ten seconds.
+#' Left-censored and interval-censored rows need numerical integration in the
+#' general Weibull model. A few dozen of them take a few seconds, or longer if the
+#' best shape is very large or very small.
 #'
 #' @section Unbounded likelihoods:
 #' In the general Weibull model the likelihood can grow without limit, so that no

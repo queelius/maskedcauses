@@ -90,10 +90,14 @@ Yashchin (2002) fitted Weibull models to masked data by maximum likelihood.
 The level is approximate. It rests on the chi-squared distribution of the
 likelihood ratio in large samples.
 
-Each limit takes many refits. With left-censored or interval-censored rows the
-general Weibull model needs numerical integration in all of them. For two
-components and ten different rows of that kind, expect up to a minute or so for
-one quantity of one component, and ask only for the ones you need.
+Each limit takes many refits. In the general Weibull model with left-censored
+or interval-censored rows, expect several seconds for one quantity of one
+component, and more if the best shape is very large or very small.
+
+With left-censored rows the upper limit of a scale or mean life can be \code{Inf}
+even for a component that the data do need. A component with a tiny shape and a
+huge scale either fails almost at once or never, which can explain failures
+found at the first inspection.
 }
 \examples{
 model <- wei_series_md_c1_c2_c3()

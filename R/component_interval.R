@@ -29,10 +29,14 @@
 #' The level is approximate. It rests on the chi-squared distribution of the
 #' likelihood ratio in large samples.
 #'
-#' Each limit takes many refits. With left-censored or interval-censored rows the
-#' general Weibull model needs numerical integration in all of them. For two
-#' components and ten different rows of that kind, expect up to a minute or so for
-#' one quantity of one component, and ask only for the ones you need.
+#' Each limit takes many refits. In the general Weibull model with left-censored
+#' or interval-censored rows, expect several seconds for one quantity of one
+#' component, and more if the best shape is very large or very small.
+#'
+#' With left-censored rows the upper limit of a scale or mean life can be `Inf`
+#' even for a component that the data do need. A component with a tiny shape and a
+#' huge scale either fails almost at once or never, which can explain failures
+#' found at the first inspection.
 #'
 #' @param x likelihood model object, such as [wei_series_md_c1_c2_c3()]
 #' @param data masked data frame, in the format described for `x`
@@ -114,6 +118,8 @@ component_intervals <- function(model, data, component, quantity, level,
     is_rate <- quantity == "rate"
     if (is_rate) quantity <- "scale"
     estimate <- log_quantity(best, j, quantity)
+    # The likelihood still rises where the search had to stop
+    if (quantity != "mean" && !best$moves[[quantity]][j]) estimate <- Inf
     shared <- quantity == "shape" && max(group) < length(group)
     if (!shared && fits$loglik - fits$without[[j]]$loglik <= 0.01) {
       estimate <- NA
