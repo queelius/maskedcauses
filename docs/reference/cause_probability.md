@@ -37,3 +37,12 @@ The default method uses Monte Carlo integration via
 
 - `cause_probability(series_md)`: Default for series_md models via Monte
   Carlo integration (Theorem 5)
+
+## Examples
+
+``` r
+model <- exp_series_md_c1_c2_c3()
+cp <- cause_probability(model)
+cp(par = c(0.5, 0.3, 0.2))
+#> [1] 0.5 0.3 0.2
+```

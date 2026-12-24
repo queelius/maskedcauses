@@ -43,3 +43,15 @@ md_series_lifetime_right_censoring(
 ## Value
 
 (masked) data frame with masked data as described in the paper
+
+## Examples
+
+``` r
+mat <- matrix(rexp(9, rate = 0.5), nrow = 3, ncol = 3)
+df <- md_encode_matrix(mat, "t")
+md_series_lifetime_right_censoring(df, tau = 5)
+#>          t1        t2       t3         t delta
+#> 1 2.5079221 1.2442206 9.725610 1.2442206  TRUE
+#> 2 0.6196315 2.4911606 1.331664 0.6196315  TRUE
+#> 3 0.9503825 0.7406789 9.991937 0.7406789  TRUE
+```

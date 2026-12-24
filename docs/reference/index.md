@@ -2,9 +2,6 @@
 
 ## All functions
 
-- [`Exponential series system`](https://queelius.github.io/maskedcauses/reference/Exponential-series-system.md)
-  : Exponential series systems
-
 - [`assumptions(`*`<exp_series_md_c1_c2_c3>`*`)`](https://queelius.github.io/maskedcauses/reference/assumptions.exp_series_md_c1_c2_c3.md)
   :
 
@@ -29,16 +26,21 @@
 - [`conditional_cause_probability()`](https://queelius.github.io/maskedcauses/reference/conditional_cause_probability.md)
   : Conditional cause-of-failure probability
 
-- [`cum_haz()`](https://queelius.github.io/maskedcauses/reference/cum_haz.md)
-  : Cumulative hazard function for a component hazard function
-
 - [`dexp_series()`](https://queelius.github.io/maskedcauses/reference/dexp_series.md)
-  : pdf for exponential series.
+  : Density function for exponential series.
+
+- [`drop1(`*`<wei_series_md_c1_c2_c3>`*`)`](https://queelius.github.io/maskedcauses/reference/drop1.wei_series_md_c1_c2_c3.md)
+  [`drop1(`*`<wei_series_homogeneous_md_c1_c2_c3>`*`)`](https://queelius.github.io/maskedcauses/reference/drop1.wei_series_md_c1_c2_c3.md)
+  [`drop1(`*`<exp_series_md_c1_c2_c3>`*`)`](https://queelius.github.io/maskedcauses/reference/drop1.wei_series_md_c1_c2_c3.md)
+  : Does the data set need all its components?
 
 - [`exp_series_md_c1_c2_c3()`](https://queelius.github.io/maskedcauses/reference/exp_series_md_c1_c2_c3.md)
   :
 
   Constructs a likelihood model for `exp_series_md_c1_c2_c3`.
+
+- [`fit(`*`<wei_series_md_c1_c2_c3>`*`)`](https://queelius.github.io/maskedcauses/reference/fit.wei_series_md_c1_c2_c3.md)
+  : Fit the general Weibull series model
 
 - [`hazard_exp_series()`](https://queelius.github.io/maskedcauses/reference/hazard_exp_series.md)
   : Hazard function for exponential series.
@@ -58,6 +60,17 @@
   :
 
   Hessian of log-likelihood method for `wei_series_md_c1_c2_c3` model.
+
+- [`ibm_ps2`](https://queelius.github.io/maskedcauses/reference/ibm_ps2.md)
+  : IBM PS/2 system test with masked causes
+
+- [`integrate_hazard()`](https://queelius.github.io/maskedcauses/reference/integrate_hazard.md)
+  : Create a cumulative hazard function by integrating a hazard rate
+
+- [`likelihood_interval(`*`<wei_series_md_c1_c2_c3>`*`)`](https://queelius.github.io/maskedcauses/reference/likelihood_interval.wei_series_md_c1_c2_c3.md)
+  [`likelihood_interval(`*`<wei_series_homogeneous_md_c1_c2_c3>`*`)`](https://queelius.github.io/maskedcauses/reference/likelihood_interval.wei_series_md_c1_c2_c3.md)
+  [`likelihood_interval(`*`<exp_series_md_c1_c2_c3>`*`)`](https://queelius.github.io/maskedcauses/reference/likelihood_interval.wei_series_md_c1_c2_c3.md)
+  : Profile likelihood intervals for one component
 
 - [`loglik(`*`<exp_series_md_c1_c2_c3>`*`)`](https://queelius.github.io/maskedcauses/reference/loglik.exp_series_md_c1_c2_c3.md)
   :
@@ -111,6 +124,9 @@
 - [`pexp_series()`](https://queelius.github.io/maskedcauses/reference/pexp_series.md)
   : Cumulative distribution function for exponential series.
 
+- [`print(`*`<component_check>`*`)`](https://queelius.github.io/maskedcauses/reference/print.component_check.md)
+  : Print a component check
+
 - [`qcomp()`](https://queelius.github.io/maskedcauses/reference/qcomp.md)
   : Quantile function for a component with custom survival function
 
@@ -155,6 +171,9 @@
 
 - [`surv.exp_series()`](https://queelius.github.io/maskedcauses/reference/surv.exp_series.md)
   : Survival function for exponential series.
+
+- [`usher_guess`](https://queelius.github.io/maskedcauses/reference/usher_guess.md)
+  : Thirty simulated two-component systems with masked causes
 
 - [`wei_series_homogeneous_md_c1_c2_c3()`](https://queelius.github.io/maskedcauses/reference/wei_series_homogeneous_md_c1_c2_c3.md)
   :

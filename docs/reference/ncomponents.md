@@ -22,3 +22,11 @@ ncomponents(model, ...)
 ## Value
 
 integer number of components, or NULL if not determinable
+
+## Examples
+
+``` r
+model <- exp_series_md_c1_c2_c3(rates = c(0.5, 0.3, 0.2))
+ncomponents(model)
+#> [1] 3
+```

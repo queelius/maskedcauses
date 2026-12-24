@@ -41,3 +41,17 @@ hessian function that takes the following arguments:
 ## Details
 
 All four observation types have closed-form Hessian contributions.
+
+## Examples
+
+``` r
+model <- exp_series_md_c1_c2_c3()
+set.seed(1)
+df <- rdata(model)(theta = c(0.5, 0.3, 0.2), n = 30, tau = 10, p = 0.3)
+H <- hess_loglik(model)
+H(df, par = c(0.5, 0.3, 0.2))
+#>            [,1]      [,2]        [,3]
+#> [1,] -53.894133  -9.81250   -6.081633
+#> [2,]  -9.812500 -52.03472  -22.000000
+#> [3,]  -6.081633 -22.00000 -126.081633
+```

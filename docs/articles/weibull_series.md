@@ -251,11 +251,11 @@ t_mixed <- system.time(replicate(5, ll_fn(df_mixed, theta)))["elapsed"]
 
 cat(sprintf("\nLoglik time (exact/right only): %.4f s per eval\n", t_exact / 5))
 #> 
-#> Loglik time (exact/right only): 0.0020 s per eval
+#> Loglik time (exact/right only): 0.0058 s per eval
 cat(sprintf("Loglik time (mixed censoring):  %.4f s per eval\n", t_mixed / 5))
-#> Loglik time (mixed censoring):  0.0550 s per eval
+#> Loglik time (mixed censoring):  0.1834 s per eval
 cat(sprintf("Slowdown factor: %.1fx\n", t_mixed / t_exact))
-#> Slowdown factor: 27.5x
+#> Slowdown factor: 31.6x
 ```
 
 The slowdown is proportional to the number of left/interval
@@ -311,16 +311,18 @@ solver <- fit(model)
 # Initial guess: all shapes = 1, scales = 100
 theta0 <- rep(c(1, 100), m)
 
-estimate <- solver(df, par = theta0, method = "Nelder-Mead")
+# With six parameters the default method, Nelder-Mead, can run out of steps.
+# `converged` is TRUE only if the estimate was checked to be close to a maximum.
+estimate <- solver(df, par = theta0, method = "BFGS",
+                   control = list(maxit = 500))
 print(estimate)
 #> Maximum Likelihood Estimate (Fisherian)
 #> ----------------------------------------
 #> Coefficients:
-#> [1]   0.6864 200.8685   1.1214 154.3711   2.3123 100.1984
+#> [1]   0.6828 203.4565   1.1163 154.2906   2.2939  99.8403
 #> 
 #> Log-likelihood: -1572 
-#> Observations: 300 
-#> WARNING: Optimization did not converge
+#> Observations: 300
 ```
 
 ``` r
@@ -344,20 +346,20 @@ knitr::kable(recovery, digits = 3,
 
 | Parameter |  True |     MLE |     SE | Rel. Error % |
 |:----------|------:|--------:|-------:|-------------:|
-| k_1       |   0.7 |   0.686 |  0.066 |       -1.940 |
-| beta_1    | 200.0 | 200.868 | 42.485 |        0.434 |
-| k_2       |   1.0 |   1.121 |  0.128 |       12.136 |
-| beta_2    | 150.0 | 154.371 | 23.838 |        2.914 |
-| k_3       |   2.0 |   2.312 |  0.213 |       15.616 |
-| beta_3    | 100.0 | 100.198 |  5.201 |        0.198 |
+| k_1       |   0.7 |   0.683 |  0.066 |       -2.456 |
+| beta_1    | 200.0 | 203.457 | 43.540 |        1.728 |
+| k_2       |   1.0 |   1.116 |  0.127 |       11.627 |
+| beta_2    | 150.0 | 154.291 | 23.579 |        2.860 |
+| k_3       |   2.0 |   2.294 |  0.210 |       14.696 |
+| beta_3    | 100.0 |  99.840 |  5.165 |       -0.160 |
 
 Parameter recovery (n = 300)
 
 With $n = 300$ observations and substantial masking ($p = 0.3$), the MLE
-recovers all six parameters. Shape parameters are typically estimated
-with higher relative error than scales, which is expected: shape
-controls the curvature of the hazard, and distinguishing curvature from
-level requires more information than estimating the level alone.
+recovers all six parameters. Compared with its size, the scale of the
+first component ($k_{1} = 0.7$) has the largest standard error, about
+20%. With a shape below 1, a change in the scale does little to the
+hazard.
 
 ## Model comparison: heterogeneous vs homogeneous
 
@@ -385,7 +387,9 @@ print(table(df_comp$omega))
 # Fit heterogeneous model (6 parameters)
 model_het <- wei_series_md_c1_c2_c3()
 solver_het <- fit(model_het)
-fit_het <- solver_het(df_comp, par = rep(c(1, 120), m), method = "Nelder-Mead")
+fit_het <- solver_het(df_comp, par = rep(c(1, 120), m), method = "BFGS",
+                      control = list(maxit = 500))
+stopifnot(fit_het$converged)
 
 # Fit homogeneous model (4 parameters)
 model_hom <- wei_series_homogeneous_md_c1_c2_c3()
@@ -396,9 +400,9 @@ fit_hom <- solver_hom(df_comp, par = theta0_hom, method = "Nelder-Mead")
 cat("Heterogeneous model (2m = 6 params):\n")
 #> Heterogeneous model (2m = 6 params):
 cat("  Log-likelihood:", fit_het$loglik, "\n")
-#>   Log-likelihood: -4375
+#>   Log-likelihood: -4370
 cat("  Parameters:", round(fit_het$par, 2), "\n\n")
-#>   Parameters: 0.85 133.2 0.93 170.5 2.22 96.6
+#>   Parameters: 0.79 168.5 0.91 183.5 2 95.81
 
 cat("Homogeneous model (m+1 = 4 params):\n")
 #> Homogeneous model (m+1 = 4 params):
@@ -430,7 +434,7 @@ knitr::kable(comparison, digits = 2,
 
 | Model              | \# Params | Log-Lik |  AIC |
 |:-------------------|----------:|--------:|-----:|
-| Heterogeneous (2m) |         6 |   -4375 | 8763 |
+| Heterogeneous (2m) |         6 |   -4370 | 8752 |
 | Homogeneous (m+1)  |         4 |   -4451 | 8911 |
 
 Model comparison: heterogeneous vs homogeneous
@@ -440,7 +444,7 @@ Model comparison: heterogeneous vs homogeneous
 cat(sprintf("\nLikelihood ratio statistic: %.2f (df = %d, p = %.4f)\n",
             LRT, df_lrt, p_value))
 #> 
-#> Likelihood ratio statistic: 151.83 (df = 2, p = 0.0000)
+#> Likelihood ratio statistic: 162.37 (df = 2, p = 0.0000)
 ```
 
 When the true DGP has heterogeneous shapes $(0.7,1.0,2.0)$, the
@@ -626,7 +630,8 @@ knitr::kable(coverage_df, digits = 4,
 ### Sampling distribution
 
 ``` r
-par(mfrow = c(2, 3), mar = c(4, 4, 2, 1))
+oldpar <- par(mfrow = c(2, 3), mar = c(4, 4, 2, 1))
+on.exit(par(oldpar))
 for (j in seq_len(2 * m_mc)) {
   hist(est_valid[, j], breaks = 20, probability = TRUE,
        main = par_names_mc[j],
@@ -639,7 +644,7 @@ for (j in seq_len(2 * m_mc)) {
 }
 ```
 
-![](weibull_series_files/figure-html/mc-sampling-dist-1.png)
+![](weibull_series_files/figure-html/mc-sampling-dist-1.png)![](weibull_series_files/figure-html/mc-sampling-dist-2.png)![](weibull_series_files/figure-html/mc-sampling-dist-3.png)![](weibull_series_files/figure-html/mc-sampling-dist-4.png)![](weibull_series_files/figure-html/mc-sampling-dist-5.png)![](weibull_series_files/figure-html/mc-sampling-dist-6.png)
 
 ### Summary
 

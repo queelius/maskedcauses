@@ -28,3 +28,12 @@ component_hazard(model, j, ...)
 ## Value
 
 a function with signature `function(t, par, ...)` computing h_j(t)
+
+## Examples
+
+``` r
+model <- exp_series_md_c1_c2_c3()
+h1 <- component_hazard(model, j = 1)
+h1(t = 1.0, par = c(0.5, 0.3, 0.2))
+#> [1] 0.5
+```

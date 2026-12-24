@@ -238,7 +238,8 @@ In the heterogeneous Weibull model (`wei_series_md_c1_c2_c3`), the
 system survival function
 $R_{\text{sys}}(t) = \prod_{j}\exp\left( - \left( t/\beta_{j} \right)^{k_{j}} \right)$
 does not reduce to a single Weibull, so the left- and interval-censored
-contributions require numerical integration via `cubature`. The
+contributions require numerical integration via
+[`stats::integrate`](https://rdrr.io/r/stats/integrate.html). The
 homogeneous constraint $k_{j} = k$ for all $j$ collapses the product
 into a single Weibull CDF evaluation, and the cause weights $w_{c_{i}}$
 separate from the time dependence. This makes the homogeneous model
@@ -259,9 +260,9 @@ print(estimate)
 #> Maximum Likelihood Estimate (Fisherian)
 #> ----------------------------------------
 #> Coefficients:
-#> [1]   1.48 100.94 149.80 247.39
+#> [1]   1.48 100.88 149.70 247.22
 #> 
-#> Log-likelihood: -1326 
+#> Log-likelihood: -1327 
 #> Observations: 500
 ```
 
@@ -269,12 +270,12 @@ print(estimate)
 cat("True parameters: ", round(theta, 2), "\n")
 #> True parameters:  1.5 100 150 200
 cat("MLE estimates:   ", round(estimate$par, 2), "\n")
-#> MLE estimates:    1.48 100.9 149.8 247.4
+#> MLE estimates:    1.48 100.9 149.7 247.2
 cat("Std errors:      ", round(sqrt(diag(estimate$vcov)), 2), "\n")
-#> Std errors:       0.05 4.63 10.16 27.54
+#> Std errors:       0.05 4.62 10.14 27.52
 cat("Relative error:  ",
     round(100 * abs(estimate$par - theta) / theta, 1), "%\n")
-#> Relative error:   1.4 0.9 0.1 23.7 %
+#> Relative error:   1.3 0.9 0.2 23.6 %
 ```
 
 ### Score and Hessian computation
@@ -294,18 +295,18 @@ hess_fn <- hess_loglik(model)
 # Score at MLE should be near zero
 scr_mle <- scr_fn(df, estimate$par)
 cat("Score at MLE:", round(scr_mle, 4), "\n")
-#> Score at MLE: -0.141 -0.0018 -1e-04 -2e-04
+#> Score at MLE: -0.0395 -3e-04 4e-04 -1e-04
 
 # Verify score against numerical gradient
 scr_num <- numDeriv::grad(function(th) ll_fn(df, th), estimate$par)
 cat("Max |analytical - numerical| score:",
     formatC(max(abs(scr_mle - scr_num)), format = "e", digits = 2), "\n")
-#> Max |analytical - numerical| score: 0.00e+00
+#> Max |analytical - numerical| score: 8.19e-10
 
 # Hessian eigenvalues (should be negative for concavity)
 H <- hess_fn(df, estimate$par)
 cat("Hessian eigenvalues:", round(eigen(H)$values, 2), "\n")
-#> Hessian eigenvalues: -431 -0.05 -0.01 0
+#> Hessian eigenvalues: -430.5 -0.05 -0.01 0
 ```
 
 ## Monte Carlo Simulation Study
@@ -511,7 +512,8 @@ for (sc_name in names(results)) {
 #### Sampling distribution visualization
 
 ``` r
-par(mfrow = c(3, 4), mar = c(4, 3, 2, 1), oma = c(0, 0, 2, 0))
+oldpar <- par(mfrow = c(3, 4), mar = c(4, 3, 2, 1), oma = c(0, 0, 2, 0))
+on.exit(par(oldpar))
 pnames <- c("k", "beta1", "beta2", "beta3")
 
 for (sc_name in names(results)) {
@@ -529,11 +531,16 @@ for (sc_name in names(results)) {
     abline(v = mean(est_v[, j]), col = "blue", lwd = 2)
   }
 }
+```
+
+![](weibull_homogeneous_series_files/figure-html/mc-sampling-dist-1.png)![](weibull_homogeneous_series_files/figure-html/mc-sampling-dist-2.png)![](weibull_homogeneous_series_files/figure-html/mc-sampling-dist-3.png)![](weibull_homogeneous_series_files/figure-html/mc-sampling-dist-4.png)![](weibull_homogeneous_series_files/figure-html/mc-sampling-dist-5.png)![](weibull_homogeneous_series_files/figure-html/mc-sampling-dist-6.png)![](weibull_homogeneous_series_files/figure-html/mc-sampling-dist-7.png)![](weibull_homogeneous_series_files/figure-html/mc-sampling-dist-8.png)![](weibull_homogeneous_series_files/figure-html/mc-sampling-dist-9.png)![](weibull_homogeneous_series_files/figure-html/mc-sampling-dist-10.png)![](weibull_homogeneous_series_files/figure-html/mc-sampling-dist-11.png)
+
+``` r
 
 mtext("Sampling Distributions by Regime", outer = TRUE, cex = 1.2)
 ```
 
-![](weibull_homogeneous_series_files/figure-html/mc-sampling-dist-1.png)
+![](weibull_homogeneous_series_files/figure-html/mc-sampling-dist-12.png)
 
 #### Interpretation
 
@@ -620,7 +627,7 @@ cat("Weibull(k=1) scale score: ", round(s_wei_transformed, 4), "\n")
 #> Weibull(k=1) scale score:  -1490 -395 -439.4
 cat("Max |difference|:",
     formatC(max(abs(s_exp - s_wei_transformed)), format = "e", digits = 2), "\n")
-#> Max |difference|: 1.48e-12
+#> Max |difference|: 1.53e-12
 ```
 
 The transformed Weibull scale scores match the exponential rate scores

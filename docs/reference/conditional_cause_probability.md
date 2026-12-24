@@ -32,3 +32,14 @@ matrix where n = length(t) and column j gives P(K=j \| T=t, theta)
 
 - `conditional_cause_probability(series_md)`: Default for series_md
   models via component hazard ratios (Theorem 6)
+
+## Examples
+
+``` r
+model <- exp_series_md_c1_c2_c3()
+ccp <- conditional_cause_probability(model)
+ccp(t = c(1, 2), par = c(0.5, 0.3, 0.2))
+#>      [,1] [,2] [,3]
+#> [1,]  0.5  0.3  0.2
+#> [2,]  0.5  0.3  0.2
+```

@@ -49,18 +49,19 @@ library(maskedcauses)
 # Create model and generate data
 model <- exp_series_md_c1_c2_c3()
 gen <- rdata(model)
-df <- gen(theta = c(1.0, 1.1, 0.95), n = 500, tau = 3, p = 0.3)
+theta <- c(1.0, 1.1, 0.95)
+df <- gen(theta, n = 500, tau = 3, p = 0.3)
 
 # Fit via MLE
 solver <- fit(model)
 mle <- solver(df, par = c(1, 1, 1))
-mle$theta.hat   # estimated rates
-mle$sigma       # asymptotic standard errors
+coef(mle)               # estimated rates
+sqrt(diag(vcov(mle)))   # asymptotic standard errors
 
 # Evaluate likelihood functions at the MLE
-loglik(model)(df, par = mle$theta.hat)
-score(model)(df, par = mle$theta.hat)
-hess_loglik(model)(df, par = mle$theta.hat)
+loglik(model)(df, par = coef(mle))
+score(model)(df, par = coef(mle))
+hess_loglik(model)(df, par = coef(mle))
 ```
 
 ## Observation Types
@@ -113,18 +114,20 @@ yield a reduced likelihood depending only on observed data:
 | `t_upper`         | Upper bound for interval-censored observations (NA otherwise)     |
 | `x1, x2, ..., xm` | Boolean candidate set indicators                                  |
 
-For backwards compatibility, a `delta` column (TRUE/FALSE) is also
-accepted in place of `omega` for exact/right-censored data.
-
 ## Vignettes
 
-Four tutorial vignettes with worked examples and Monte Carlo studies:
+Start with `framework`, which derives the likelihood and tours all three
+models. The others go into detail:
 
 ``` r
+vignette("framework", package = "maskedcauses")
 vignette("exponential_series", package = "maskedcauses")
 vignette("weibull_homogeneous_series", package = "maskedcauses")
 vignette("weibull_series", package = "maskedcauses")
+vignette("masked_data_limits", package = "maskedcauses")
 vignette("censoring_comparison", package = "maskedcauses")
+vignette("model_selection", package = "maskedcauses")
+vignette("ecosystem", package = "maskedcauses")
 ```
 
 Browse online at <https://queelius.github.io/maskedcauses/articles/>.
@@ -147,9 +150,6 @@ GPL (\>= 3)
 # Package index
 
 ## All functions
-
-- [`Exponential series system`](https://queelius.github.io/maskedcauses/reference/Exponential-series-system.md)
-  : Exponential series systems
 
 - [`assumptions(`*`<exp_series_md_c1_c2_c3>`*`)`](https://queelius.github.io/maskedcauses/reference/assumptions.exp_series_md_c1_c2_c3.md)
   :
@@ -175,16 +175,21 @@ GPL (\>= 3)
 - [`conditional_cause_probability()`](https://queelius.github.io/maskedcauses/reference/conditional_cause_probability.md)
   : Conditional cause-of-failure probability
 
-- [`cum_haz()`](https://queelius.github.io/maskedcauses/reference/cum_haz.md)
-  : Cumulative hazard function for a component hazard function
-
 - [`dexp_series()`](https://queelius.github.io/maskedcauses/reference/dexp_series.md)
-  : pdf for exponential series.
+  : Density function for exponential series.
+
+- [`drop1(`*`<wei_series_md_c1_c2_c3>`*`)`](https://queelius.github.io/maskedcauses/reference/drop1.wei_series_md_c1_c2_c3.md)
+  [`drop1(`*`<wei_series_homogeneous_md_c1_c2_c3>`*`)`](https://queelius.github.io/maskedcauses/reference/drop1.wei_series_md_c1_c2_c3.md)
+  [`drop1(`*`<exp_series_md_c1_c2_c3>`*`)`](https://queelius.github.io/maskedcauses/reference/drop1.wei_series_md_c1_c2_c3.md)
+  : Does the data set need all its components?
 
 - [`exp_series_md_c1_c2_c3()`](https://queelius.github.io/maskedcauses/reference/exp_series_md_c1_c2_c3.md)
   :
 
   Constructs a likelihood model for `exp_series_md_c1_c2_c3`.
+
+- [`fit(`*`<wei_series_md_c1_c2_c3>`*`)`](https://queelius.github.io/maskedcauses/reference/fit.wei_series_md_c1_c2_c3.md)
+  : Fit the general Weibull series model
 
 - [`hazard_exp_series()`](https://queelius.github.io/maskedcauses/reference/hazard_exp_series.md)
   : Hazard function for exponential series.
@@ -204,6 +209,17 @@ GPL (\>= 3)
   :
 
   Hessian of log-likelihood method for `wei_series_md_c1_c2_c3` model.
+
+- [`ibm_ps2`](https://queelius.github.io/maskedcauses/reference/ibm_ps2.md)
+  : IBM PS/2 system test with masked causes
+
+- [`integrate_hazard()`](https://queelius.github.io/maskedcauses/reference/integrate_hazard.md)
+  : Create a cumulative hazard function by integrating a hazard rate
+
+- [`likelihood_interval(`*`<wei_series_md_c1_c2_c3>`*`)`](https://queelius.github.io/maskedcauses/reference/likelihood_interval.wei_series_md_c1_c2_c3.md)
+  [`likelihood_interval(`*`<wei_series_homogeneous_md_c1_c2_c3>`*`)`](https://queelius.github.io/maskedcauses/reference/likelihood_interval.wei_series_md_c1_c2_c3.md)
+  [`likelihood_interval(`*`<exp_series_md_c1_c2_c3>`*`)`](https://queelius.github.io/maskedcauses/reference/likelihood_interval.wei_series_md_c1_c2_c3.md)
+  : Profile likelihood intervals for one component
 
 - [`loglik(`*`<exp_series_md_c1_c2_c3>`*`)`](https://queelius.github.io/maskedcauses/reference/loglik.exp_series_md_c1_c2_c3.md)
   :
@@ -257,6 +273,9 @@ GPL (\>= 3)
 - [`pexp_series()`](https://queelius.github.io/maskedcauses/reference/pexp_series.md)
   : Cumulative distribution function for exponential series.
 
+- [`print(`*`<component_check>`*`)`](https://queelius.github.io/maskedcauses/reference/print.component_check.md)
+  : Print a component check
+
 - [`qcomp()`](https://queelius.github.io/maskedcauses/reference/qcomp.md)
   : Quantile function for a component with custom survival function
 
@@ -302,6 +321,9 @@ GPL (\>= 3)
 - [`surv.exp_series()`](https://queelius.github.io/maskedcauses/reference/surv.exp_series.md)
   : Survival function for exponential series.
 
+- [`usher_guess`](https://queelius.github.io/maskedcauses/reference/usher_guess.md)
+  : Thirty simulated two-component systems with masked causes
+
 - [`wei_series_homogeneous_md_c1_c2_c3()`](https://queelius.github.io/maskedcauses/reference/wei_series_homogeneous_md_c1_c2_c3.md)
   :
 
@@ -327,7 +349,13 @@ GPL (\>= 3)
   Parameter](https://queelius.github.io/maskedcauses/articles/weibull_homogeneous_series.md):
 - [Heterogeneous Weibull Series Systems: Flexible Hazard
   Shapes](https://queelius.github.io/maskedcauses/articles/weibull_series.md):
+- [What Masked Data Cannot Tell
+  You](https://queelius.github.io/maskedcauses/articles/masked_data_limits.md):
 - [Censoring Types in Series System Masked
   Data](https://queelius.github.io/maskedcauses/articles/censoring_comparison.md):
+- [Model Selection for Masked Series Systems via Likelihood Ratio
+  Tests](https://queelius.github.io/maskedcauses/articles/model_selection.md):
 - [A Likelihood Framework for Masked Series
   Systems](https://queelius.github.io/maskedcauses/articles/framework.md):
+- [Package Ecosystem: Reliability Analysis with Masked Failure
+  Data](https://queelius.github.io/maskedcauses/articles/ecosystem.md):

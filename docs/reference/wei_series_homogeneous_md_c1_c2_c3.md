@@ -58,8 +58,8 @@ vector is (k, scale_1, ..., scale_m), giving m+1 parameters instead of
 2m.
 
 A key property of this model is that the series system lifetime is
-itself Weibull distributed with shape k and scale lambda_s =
-(sum(scale_j^-k))^-1/k.
+itself Weibull distributed with shape k and scale \\\lambda_s = (\sum
+\beta_j^{-k})^{-1/k}\\.
 
 This model satisfies the concept of a `likelihood_model` in the
 `likelihood.model` package by providing the following methods:

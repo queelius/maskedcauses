@@ -22,3 +22,15 @@ assumptions(model, ...)
 ## Value
 
 character vector of assumptions
+
+## Examples
+
+``` r
+assumptions(exp_series_md_c1_c2_c3())
+#> [1] "iid observations"                                                
+#> [2] "exponential component lifetimes"                                 
+#> [3] "series system configuration"                                     
+#> [4] "C1: failed component is in candidate set with probability 1"     
+#> [5] "C2: uniform probability for candidate sets given component cause"
+#> [6] "C3: masking probabilities independent of system parameters"      
+```

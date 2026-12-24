@@ -404,8 +404,8 @@ knitr::kable(summary_df, digits = 4,
 | A      | 100% exact                   |        0.0077 |   0.0091 |    0.0953 |   0.9450 |          1 |
 | B      | 75% exact + 25% right        |        0.0100 |   0.0129 |    0.1137 |   0.9517 |          1 |
 | C      | ~75% left + ~25% right       |        0.0061 |   0.0122 |    0.1106 |   0.9517 |          1 |
-| D      | mix: exact + left + interval |        0.0057 |   0.0100 |    0.1002 |   0.9467 |          1 |
-| E      | mix: all four types          |        0.0074 |   0.0118 |    0.1087 |   0.9400 |          1 |
+| D      | mix: exact + left + interval |        0.0025 |   0.0101 |    0.1004 |   0.9483 |          1 |
+| E      | mix: all four types          |        0.0077 |   0.0119 |    0.1090 |   0.9400 |          1 |
 
 Estimation quality by monitoring configuration
 
@@ -416,7 +416,8 @@ cfg_labels <- sapply(sim_results, function(x) x$name)
 mse_vals <- sapply(sim_results, function(x) x$mean_mse)
 cov_vals <- sapply(sim_results, function(x) x$mean_coverage)
 
-par(mfrow = c(1, 2), mar = c(7, 4, 3, 1))
+oldpar <- par(mfrow = c(1, 2), mar = c(7, 4, 3, 1))
+on.exit(par(oldpar))
 
 # MSE comparison
 bp <- barplot(mse_vals, names.arg = names(sim_results),
@@ -425,6 +426,11 @@ bp <- barplot(mse_vals, names.arg = names(sim_results),
               ylab = "Mean MSE", las = 1)
 text(bp, mse_vals + max(mse_vals) * 0.03,
      labels = round(mse_vals, 4), cex = 0.8)
+```
+
+![](censoring_comparison_files/figure-html/sim-plot-1.png)
+
+``` r
 
 # Coverage comparison
 barplot(cov_vals, names.arg = names(sim_results),
@@ -438,7 +444,7 @@ legend("bottomright", legend = "Nominal 95%", lty = 2, col = "red",
        lwd = 2, cex = 0.8)
 ```
 
-![](censoring_comparison_files/figure-html/sim-plot-1.png)
+![](censoring_comparison_files/figure-html/sim-plot-2.png)
 
 #### Per-Component Detail
 
@@ -476,12 +482,12 @@ knitr::kable(comp_df, digits = 4, row.names = FALSE,
 | C      |     1 | 1.00 | -0.0021 | 0.0131 |    0.950 |
 | C      |     2 | 1.10 |  0.0090 | 0.0135 |    0.935 |
 | C      |     3 | 0.95 |  0.0073 | 0.0102 |    0.970 |
-| D      |     1 | 1.00 | -0.0030 | 0.0089 |    0.960 |
-| D      |     2 | 1.10 | -0.0091 | 0.0118 |    0.930 |
-| D      |     3 | 0.95 | -0.0050 | 0.0093 |    0.950 |
-| E      |     1 | 1.00 | -0.0189 | 0.0124 |    0.930 |
-| E      |     2 | 1.10 | -0.0025 | 0.0122 |    0.950 |
-| E      |     3 | 0.95 |  0.0009 | 0.0109 |    0.940 |
+| D      |     1 | 1.00 |  0.0005 | 0.0090 |    0.965 |
+| D      |     2 | 1.10 | -0.0052 | 0.0119 |    0.930 |
+| D      |     3 | 0.95 | -0.0016 | 0.0094 |    0.950 |
+| E      |     1 | 1.00 | -0.0136 | 0.0123 |    0.930 |
+| E      |     2 | 1.10 |  0.0034 | 0.0123 |    0.950 |
+| E      |     3 | 0.95 |  0.0060 | 0.0110 |    0.940 |
 
 Per-component estimation metrics by configuration
 
@@ -653,9 +659,9 @@ knitr::kable(timing_df, caption = "Log-likelihood evaluation time (10 evaluation
 
 | Model                 | Time (s) | Left/Interval Method  |
 |:----------------------|---------:|:----------------------|
-| Exponential           |    0.095 | Closed-form           |
-| Homogeneous Weibull   |    0.116 | Closed-form           |
-| Heterogeneous Weibull |    0.940 | Numerical integration |
+| Exponential           |    0.781 | Closed-form           |
+| Homogeneous Weibull   |    1.561 | Closed-form           |
+| Heterogeneous Weibull |    5.462 | Numerical integration |
 
 Log-likelihood evaluation time (10 evaluations, n=1000)
 

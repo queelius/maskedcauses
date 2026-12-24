@@ -12,7 +12,7 @@ to see their documentation.
   [`assumptions`](https://queelius.github.io/likelihood.model/reference/assumptions.html),
   [`fim`](https://queelius.github.io/likelihood.model/reference/fim.html),
   [`hess_loglik`](https://queelius.github.io/likelihood.model/reference/hess_loglik.html),
+  [`likelihood_interval`](https://queelius.github.io/likelihood.model/reference/likelihood_interval.html),
   [`loglik`](https://queelius.github.io/likelihood.model/reference/loglik.html),
-  [`observed_info`](https://queelius.github.io/likelihood.model/reference/observed_info.html),
   [`rdata`](https://queelius.github.io/likelihood.model/reference/rdata.html),
   [`score`](https://queelius.github.io/likelihood.model/reference/score.html)

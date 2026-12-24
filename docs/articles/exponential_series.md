@@ -214,7 +214,7 @@ the probability $\Pr\{ T_{i} > \tau\} = 0.75$:
 ``` r
 q <- 0.25
 tau <- rep(-(1/sum(theta))*log(q),n)
-data <- comp_times %>% md_series_lifetime_right_censoring(tau)
+data <- comp_times |> md_series_lifetime_right_censoring(tau)
 latent <- attr(data, "latent")
 head(data[, !colnames(data) %in% latent], 4)
 #>         t delta
@@ -232,7 +232,7 @@ and $C_{3}$:
 
 ``` r
 p <- .3
-data <- data %>% md_bernoulli_cand_c1_c2_c3(p)
+data <- data |> md_bernoulli_cand_c1_c2_c3(p)
 head(data[, paste0("q", 1:m)], 4)
 #>    q1  q2  q3  q4  q5
 #> 1 0.3 0.3 0.3 1.0 0.3
@@ -244,7 +244,7 @@ head(data[, paste0("q", 1:m)], 4)
 Now, to generate candidate sets, we sample from these probabilities:
 
 ``` r
-data <- data %>% md_cand_sampler()
+data <- data |> md_cand_sampler()
 data$omega <- ifelse(data$delta, "exact", "right")
 display <- md_boolean_matrix_to_charsets(data, drop_set = TRUE)
 latent <- attr(display, "latent")
@@ -596,9 +596,9 @@ for (b in 1:B) {
     comp_times_b <- md_encode_matrix(comp_times_b, "t")
 
     # Apply masking pipeline
-    data_b <- comp_times_b %>%
-        md_series_lifetime_right_censoring(tau) %>%
-        md_bernoulli_cand_c1_c2_c3(p) %>%
+    data_b <- comp_times_b |>
+        md_series_lifetime_right_censoring(tau) |>
+        md_bernoulli_cand_c1_c2_c3(p) |>
         md_cand_sampler()
     data_b$omega <- ifelse(data_b$delta, "exact", "right")
 
@@ -708,7 +708,8 @@ Coverage Probability of 95% Confidence Intervals
 
 ``` r
 # Plot sampling distributions
-par(mfrow = c(1, min(m, 5)), mar = c(4, 4, 2, 1))
+oldpar <- par(mfrow = c(1, min(m, 5)), mar = c(4, 4, 2, 1))
+on.exit(par(oldpar))
 for (j in 1:min(m, 5)) {
     hist(est_valid[, j], breaks = 20, probability = TRUE,
          main = paste0("Component ", j),
@@ -721,7 +722,7 @@ for (j in 1:min(m, 5)) {
 }
 ```
 
-![](exponential_series_files/figure-html/sampling-dist-plot-1.png)
+![](exponential_series_files/figure-html/sampling-dist-plot-1.png)![](exponential_series_files/figure-html/sampling-dist-plot-2.png)![](exponential_series_files/figure-html/sampling-dist-plot-3.png)![](exponential_series_files/figure-html/sampling-dist-plot-4.png)![](exponential_series_files/figure-html/sampling-dist-plot-5.png)
 
 #### Summary
 
@@ -795,9 +796,9 @@ for (p_idx in seq_along(p_values)) {
         for (j in 1:m) comp_b[, j] <- rexp(n_sens, theta[j])
         comp_b <- md_encode_matrix(comp_b, "t")
 
-        data_b <- comp_b %>%
-            md_series_lifetime_right_censoring(tau_sens) %>%
-            md_bernoulli_cand_c1_c2_c3(p_curr) %>%
+        data_b <- comp_b |>
+            md_series_lifetime_right_censoring(tau_sens) |>
+            md_bernoulli_cand_c1_c2_c3(p_curr) |>
             md_cand_sampler()
         data_b$omega <- ifelse(data_b$delta, "exact", "right")
 
@@ -824,7 +825,8 @@ for (p_idx in seq_along(p_values)) {
 bias_mat <- sapply(mask_results, function(x) mean(abs(x$bias)))
 mse_mat <- sapply(mask_results, function(x) mean(x$mse))
 
-par(mfrow = c(1, 2), mar = c(4, 4, 2, 1))
+oldpar <- par(mfrow = c(1, 2), mar = c(4, 4, 2, 1))
+on.exit(par(oldpar))
 
 # Mean absolute bias vs masking probability
 plot(p_values, bias_mat, type = "b", pch = 19, col = "blue",
@@ -832,6 +834,11 @@ plot(p_values, bias_mat, type = "b", pch = 19, col = "blue",
      ylab = "Mean Absolute Bias",
      main = "Bias vs Masking Probability")
 grid()
+```
+
+![](exponential_series_files/figure-html/masking-sensitivity-plot-1.png)
+
+``` r
 
 # Mean MSE vs masking probability
 plot(p_values, mse_mat, type = "b", pch = 19, col = "red",
@@ -841,7 +848,7 @@ plot(p_values, mse_mat, type = "b", pch = 19, col = "red",
 grid()
 ```
 
-![](exponential_series_files/figure-html/masking-sensitivity-plot-1.png)
+![](exponential_series_files/figure-html/masking-sensitivity-plot-2.png)
 
 ``` r
 mask_df <- data.frame(
@@ -927,9 +934,9 @@ for (q_idx in seq_along(q_values)) {
         for (j in 1:m) comp_b[, j] <- rexp(n_sens, theta[j])
         comp_b <- md_encode_matrix(comp_b, "t")
 
-        data_b <- comp_b %>%
-            md_series_lifetime_right_censoring(tau_curr) %>%
-            md_bernoulli_cand_c1_c2_c3(p_cens) %>%
+        data_b <- comp_b |>
+            md_series_lifetime_right_censoring(tau_curr) |>
+            md_bernoulli_cand_c1_c2_c3(p_cens) |>
             md_cand_sampler()
         data_b$omega <- ifelse(data_b$delta, "exact", "right")
 
@@ -959,7 +966,8 @@ cens_rates <- sapply(cens_results, function(x) x$cens_rate)
 bias_cens <- sapply(cens_results, function(x) mean(abs(x$bias)))
 mse_cens <- sapply(cens_results, function(x) mean(x$mse))
 
-par(mfrow = c(1, 2), mar = c(4, 4, 2, 1))
+oldpar <- par(mfrow = c(1, 2), mar = c(4, 4, 2, 1))
+on.exit(par(oldpar))
 
 # Mean absolute bias vs censoring rate
 plot(cens_rates * 100, bias_cens, type = "b", pch = 19, col = "blue",
@@ -967,6 +975,11 @@ plot(cens_rates * 100, bias_cens, type = "b", pch = 19, col = "blue",
      ylab = "Mean Absolute Bias",
      main = "Bias vs Censoring Rate")
 grid()
+```
+
+![](exponential_series_files/figure-html/censoring-sensitivity-plot-1.png)
+
+``` r
 
 # Mean MSE vs censoring rate
 plot(cens_rates * 100, mse_cens, type = "b", pch = 19, col = "red",
@@ -976,7 +989,7 @@ plot(cens_rates * 100, mse_cens, type = "b", pch = 19, col = "red",
 grid()
 ```
 
-![](exponential_series_files/figure-html/censoring-sensitivity-plot-1.png)
+![](exponential_series_files/figure-html/censoring-sensitivity-plot-2.png)
 
 ``` r
 cens_df <- data.frame(

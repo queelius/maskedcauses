@@ -23,3 +23,10 @@ make_numeric_hessian(score_fn, model)
 ## Value
 
 function(df, par, ...) that computes the Hessian matrix
+
+## Details
+
+The step for each parameter is proportional to that parameter, so the
+result does not depend on the unit of time. `numDeriv` alone uses a
+fixed step for values below about 2e-5, which is longer than such a
+scale parameter. All parameters must be positive.

@@ -135,7 +135,8 @@ ccp_wei <- conditional_cause_probability(model_wei)
 t_wei <- seq(0.5, 120, length.out = 200)
 probs_wei <- ccp_wei(t_wei, theta_wei)
 
-par(mfrow = c(1, 2), mar = c(4, 4, 3, 1))
+oldpar <- par(mfrow = c(1, 2), mar = c(4, 4, 3, 1))
+on.exit(par(oldpar))
 
 # Exponential
 plot(t_grid, probs_exp[, 1], type = "l", col = "steelblue", lwd = 2,
@@ -146,6 +147,11 @@ lines(t_grid, probs_exp[, 3], col = "firebrick", lwd = 2, lty = 3)
 legend("right", paste("Comp", 1:3),
        col = c("steelblue", "forestgreen", "firebrick"),
        lty = 1:3, lwd = 2, cex = 0.8)
+```
+
+![](framework_files/figure-html/cause-prob-demo-1.png)
+
+``` r
 
 # Heterogeneous Weibull
 plot(t_wei, probs_wei[, 1], type = "l", col = "steelblue", lwd = 2,
@@ -158,7 +164,7 @@ legend("right", c("DFR (k=0.7)", "CFR (k=1.0)", "IFR (k=2.0)"),
        lty = 1:3, lwd = 2, cex = 0.8)
 ```
 
-![](framework_files/figure-html/cause-prob-demo-1.png)
+![](framework_files/figure-html/cause-prob-demo-2.png)
 
 In the right panel, the DFR component (high infant-mortality hazard)
 dominates at early times, but the IFR component (wear-out) takes over as
@@ -495,11 +501,11 @@ knitr::kable(recovery, digits = 4,
 
 | Component | True |    MLE |     SE | Rel. Error % |
 |----------:|-----:|-------:|-------:|-------------:|
-|         1 | 1.00 | 0.9824 | 0.0753 |      -1.7590 |
-|         2 | 1.10 | 0.9906 | 0.0713 |      -9.9493 |
-|         3 | 0.95 | 0.9429 | 0.0721 |      -0.7451 |
-|         4 | 1.15 | 1.1041 | 0.0760 |      -3.9901 |
-|         5 | 1.10 | 1.1903 | 0.0789 |       8.2058 |
+|         1 | 1.00 | 0.9819 | 0.0753 |      -1.8076 |
+|         2 | 1.10 | 0.9912 | 0.0713 |      -9.8908 |
+|         3 | 0.95 | 0.9425 | 0.0721 |      -0.7888 |
+|         4 | 1.15 | 1.1042 | 0.0760 |      -3.9817 |
+|         5 | 1.10 | 1.1910 | 0.0789 |       8.2762 |
 
 Exponential MLE: parameter recovery
 
@@ -515,17 +521,17 @@ hess_fn <- hess_loglik(model)
 
 scr_at_mle <- scr_fn(df, estimate$par)
 cat("Score at MLE:", round(scr_at_mle, 4), "\n")
-#> Score at MLE: -0.0494 0.1326 -0.0488 0.0388 0.1303
+#> Score at MLE: 0.0016 -0.0016 -3e-04 -2e-04 3e-04
 
 scr_num <- numDeriv::grad(function(th) ll_fn(df, th), estimate$par)
 cat("Max |analytical - numerical| score:",
     formatC(max(abs(scr_at_mle - scr_num)), format = "e", digits = 2), "\n")
-#> Max |analytical - numerical| score: 1.14e-06
+#> Max |analytical - numerical| score: 1.30e-06
 
 # Hessian eigenvalues (should all be negative for concavity)
 H <- hess_fn(df, estimate$par)
 cat("Hessian eigenvalues:", round(eigen(H)$values, 2), "\n")
-#> Hessian eigenvalues: -142.6 -153.3 -167.4 -174.5 -370.4
+#> Hessian eigenvalues: -142.5 -153.3 -167.4 -174.4 -370.4
 ```
 
 ### Fisher information and confidence intervals
@@ -556,11 +562,11 @@ knitr::kable(ci_df, digits = 4,
 
 | Comp. |  Lower |    MLE | Upper | True | Covered? |
 |------:|-------:|-------:|------:|-----:|:---------|
-|     1 | 0.8348 | 0.9824 | 1.130 | 1.00 | TRUE     |
-|     2 | 0.8508 | 0.9906 | 1.130 | 1.10 | TRUE     |
-|     3 | 0.8016 | 0.9429 | 1.084 | 0.95 | TRUE     |
-|     4 | 0.9552 | 1.1041 | 1.253 | 1.15 | TRUE     |
-|     5 | 1.0357 | 1.1903 | 1.345 | 1.10 | TRUE     |
+|     1 | 0.8344 | 0.9819 | 1.129 | 1.00 | TRUE     |
+|     2 | 0.8514 | 0.9912 | 1.131 | 1.10 | TRUE     |
+|     3 | 0.8012 | 0.9425 | 1.084 | 0.95 | TRUE     |
+|     4 | 0.9552 | 1.1042 | 1.253 | 1.15 | TRUE     |
+|     5 | 1.0364 | 1.1910 | 1.346 | 1.10 | TRUE     |
 
 95% Wald confidence intervals
 
@@ -697,10 +703,10 @@ knitr::kable(recovery_hom, digits = 3,
 
 |       | Parameter |  True |    MLE |     SE | Rel. Error % |
 |:------|:----------|------:|-------:|-------:|-------------:|
-| k     | k         |   1.5 |   1.48 |  0.054 |       -1.353 |
-| beta1 | beta_1    | 100.0 | 100.94 |  4.629 |        0.938 |
-| beta2 | beta_2    | 150.0 | 149.80 | 10.157 |       -0.131 |
-| beta3 | beta_3    | 200.0 | 247.39 | 27.542 |       23.696 |
+| k     | k         |   1.5 |   1.48 |  0.054 |       -1.312 |
+| beta1 | beta_1    | 100.0 | 100.88 |  4.623 |        0.884 |
+| beta2 | beta_2    | 150.0 | 149.70 | 10.143 |       -0.198 |
+| beta3 | beta_3    | 200.0 | 247.22 | 27.519 |       23.609 |
 
 Homogeneous Weibull MLE (n = 500)
 
@@ -813,7 +819,9 @@ optimization iteration.
 solver_het <- fit(model_het)
 theta0_het <- rep(c(1, 150), m_het)
 
-est_het <- solver_het(df_het, par = theta0_het, method = "Nelder-Mead")
+est_het <- solver_het(df_het, par = theta0_het, method = "BFGS",
+                      control = list(maxit = 500))
+stopifnot(est_het$converged)
 
 par_names <- paste0(
   rep(c("k", "beta"), m_het), "_",
@@ -835,12 +843,12 @@ knitr::kable(recovery_het, digits = 3,
 
 | Parameter |  True |     MLE |     SE | Rel. Error % |
 |:----------|------:|--------:|-------:|-------------:|
-| k_1       |   0.7 |   0.744 |  0.062 |        6.233 |
-| beta_1    | 200.0 | 145.388 | 19.797 |      -27.306 |
-| k_2       |   1.0 |   1.137 |  0.126 |       13.668 |
-| beta_2    | 150.0 | 150.563 | 21.610 |        0.376 |
-| k_3       |   2.0 |   2.341 |  0.220 |       17.071 |
-| beta_3    | 100.0 | 102.378 |  5.510 |        2.378 |
+| k_1       |   0.7 |   0.683 |  0.066 |       -2.456 |
+| beta_1    | 200.0 | 203.456 | 43.540 |        1.728 |
+| k_2       |   1.0 |   1.116 |  0.127 |       11.627 |
+| beta_2    | 150.0 | 154.291 | 23.579 |        2.860 |
+| k_3       |   2.0 |   2.294 |  0.210 |       14.696 |
+| beta_3    | 100.0 |  99.840 |  5.165 |       -0.160 |
 
 Heterogeneous Weibull MLE (n = 300)
 
@@ -856,7 +864,9 @@ df_comp <- gen_het(theta_het, n = 800, tau = 150, p = 0.2,
                    observe = observe_right_censor(tau = 150))
 
 # Heterogeneous (6 params)
-fit_het <- solver_het(df_comp, par = theta0_het, method = "Nelder-Mead")
+fit_het <- solver_het(df_comp, par = theta0_het, method = "BFGS",
+                      control = list(maxit = 500))
+stopifnot(fit_het$converged)
 
 # Homogeneous (4 params)
 model_hom2 <- wei_series_homogeneous_md_c1_c2_c3()
@@ -883,7 +893,7 @@ knitr::kable(comp_df, digits = 2,
 
 | Model                  | \# Params | Log-Lik |  AIC |
 |:-----------------------|----------:|--------:|-----:|
-| Heterogeneous (2m = 6) |         6 |   -4373 | 8759 |
+| Heterogeneous (2m = 6) |         6 |   -4370 | 8752 |
 | Homogeneous (m+1 = 4)  |         4 |   -4451 | 8911 |
 
 Model comparison
@@ -893,7 +903,7 @@ Model comparison
 cat(sprintf("\nLRT statistic: %.2f (df = %d, p = %.4f)\n",
             LRT, df_lrt, p_val))
 #> 
-#> LRT statistic: 155.88 (df = 2, p = 0.0000)
+#> LRT statistic: 162.37 (df = 2, p = 0.0000)
 ```
 
 Both AIC and the likelihood ratio test favor the heterogeneous model

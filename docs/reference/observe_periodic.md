@@ -3,7 +3,9 @@
 Creates an observation functor for periodic inspections at intervals of
 `delta`. Failures are bracketed between the last inspection before
 failure and the first inspection after failure (interval-censored).
-Systems surviving past `tau` are right-censored.
+Systems surviving past `tau` are right-censored. The study end `tau`
+counts as the last inspection, so when it is not a multiple of `delta`
+the final interval is shorter than the rest.
 
 ## Usage
 
@@ -61,5 +63,17 @@ obs(150)  # right-censored: list(t = 100, omega = "right", t_upper = NA)
 #> 
 #> $t_upper
 #> [1] NA
+#> 
+
+# Study ends between inspections: the last interval stops at tau
+observe_periodic(delta = 10, tau = 25)(22)  # interval from 20 to 25
+#> $t
+#> [1] 20
+#> 
+#> $omega
+#> [1] "interval"
+#> 
+#> $t_upper
+#> [1] 25
 #> 
 ```
