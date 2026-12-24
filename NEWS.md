@@ -1,5 +1,29 @@
 # maskedcauses 0.11.0
 
+## New features
+
+* `drop1(model, data = data)` refits a model without each component and reports
+  how far the log-likelihood falls. If it falls by no more than 0.01, the data
+  are explained as well by a system in which that component never fails, and an
+  estimate for it means nothing.
+* `likelihood_interval(model, data)` gives profile likelihood intervals for the
+  shape, scale and mean life of each component (rate and mean life in the
+  exponential model). A limit is `Inf`, or 0, when the data set none. That is
+  decided by refitting without the component. The generic comes from
+  `likelihood.model`.
+* **`fit()` on `wei_series_md_c1_c2_c3()` now warns when the likelihood has no
+  maximum.** This happens when the last recorded time is a failure and one of its
+  candidate components was never found to be the only suspect in an earlier
+  failure. The two functions above give the same warning, which has the class
+  `"unbounded_likelihood"`. The estimates themselves are the same as without the
+  warning.
+* Two published data sets: `usher_guess`, 30 simulated two-component systems from
+  Usher and Guess (1989) and Usher (1996), and `ibm_ps2`, a test of 682 IBM PS/2
+  computers from Reiser and others (1995). The fit to the first agrees with the
+  estimates printed in 1996.
+* A new vignette, `masked_data_limits`, shows on the IBM data how one diagnosis
+  can decide whether the data say anything about a component.
+
 ## Corrected results
 
 * **Candidate sets coded 0/1 were misread.** All three models used the

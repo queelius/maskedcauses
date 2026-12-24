@@ -167,6 +167,20 @@ No model-specific overrides are needed.
 - `extract_model_data(df, ...)`: Shared validation/extraction for all model methods
 - `generate_masked_series_data(...)`: Internal data generation with observe functor support
 
+### Component Checks and Intervals (`R/component_check.R`, `R/component_interval.R`)
+
+- `drop1(model, data = )`: refits without each component, class `component_check`
+- `likelihood_interval(model, data, component, quantity)`: profile likelihood intervals, `Inf` or 0 where the data set no limit
+- `fit.wei_series_md_c1_c2_c3`: the inherited solver plus a warning of class `unbounded_likelihood`
+- `R/component_search.R` holds the shared search. It has its own log-likelihood for exact and right-censored rows, written in shapes and expected counts so that a component can vanish in a few steps. `tests/testthat/test-component_check.R` checks it against the public `loglik()`.
+- Methods are defined for the three model classes, not for `series_md`: `maskedhaz` models inherit from `series_md` and need not be Weibull.
+- An upper limit is `Inf` when the refit without the component is within the cutoff. Do not replace this by following the profile outwards.
+- Coverage study: `simulations/interval_coverage.R` and `interval_coverage_summary.R`
+
+### Data (`R/data.R`, built by `data-raw/published_examples.R`)
+
+- `usher_guess` (Usher and Guess 1989; Usher 1996), `ibm_ps2` (Reiser et al. 1995)
+
 ### Key Mathematical Properties
 
 **Exponential series:** System lifetime T = min(T₁,...,Tₘ) ~ Exp(λ = Σλⱼ)
@@ -193,11 +207,13 @@ Tests use `testthat` edition 3. 798 tests, 99.45% coverage. Test files mirror so
 | `R/utils.R` | `tests/testthat/test-utils.R` |
 | `R/observe.R` | `tests/testthat/test-observe.R` |
 | `R/series_md_generics.R` | `tests/testthat/test-series_md_generics.R` |
+| `R/component_check.R`, `R/data.R` | `tests/testthat/test-component_check.R` |
+| `R/component_interval.R` | `tests/testthat/test-component_interval.R` |
 | Censoring integration | `tests/testthat/test-censoring.R` |
 
 ## Vignettes
 
-All vignettes use precomputed `.rds` files (set `run_long <- TRUE` to regenerate).
+Most vignettes use precomputed `.rds` files (set `run_long <- TRUE` to regenerate). `masked_data_limits.Rmd` computes everything, in under a minute, except its coverage table.
 
 | Vignette | Description |
 |----------|-------------|
@@ -205,6 +221,7 @@ All vignettes use precomputed `.rds` files (set `run_long <- TRUE` to regenerate
 | `weibull_homogeneous_series.Rmd` | Shared-shape Weibull: DFR/CFR/IFR regimes, closed-form left/interval |
 | `weibull_series.Rmd` | Heterogeneous Weibull: mixed hazard shapes, numerical integration |
 | `censoring_comparison.Rmd` | Cross-model analysis of censoring type effects on estimation quality |
+| `masked_data_limits.Rmd` | What masked data cannot tell you: IBM PS/2 data, component check, intervals without an upper limit |
 
 ## Vignette Prose Verification
 
