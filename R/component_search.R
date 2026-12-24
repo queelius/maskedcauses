@@ -39,9 +39,10 @@ shape_group.wei_series_md_c1_c2_c3 <- function(model, m) seq_len(m)
 #' @param data masked data frame
 #' @return list with one entry per distinct row: `lower` (a time the system is
 #'   known to have survived), `upper` (a time by which it is known to have
-#'   failed, or `Inf`), `exact`, `log_time` (log of the last recorded time),
-#'   `weight` (number of rows) and `cand` (candidate sets), together with
-#'   `shape_group`
+#'   failed, or `Inf`), `exact`, `failed`, `log_time` (log of a typical time for
+#'   the row, which sets the scale of the search), `weight` (number of rows) and
+#'   `cand` (candidate sets), together with `log_end` (log of the largest finite
+#'   time in the data) and `shape_group`
 #' @noRd
 component_problem <- function(model, data) {
   defaults <- extract_model_defaults(model)
@@ -54,18 +55,29 @@ component_problem <- function(model, data) {
   upper[interval] <- d$t_upper[interval]
   if (anyNA(c(lower, upper))) stop("recorded times must not be missing")
 
+  failed <- d$omega != "right"
+
+  # A late inspection says little about when the system failed. Its time counts
+  # only up to the longest time that any system is known to have survived.
+  reach <- max(lower, 0)
+  if (reach == 0) reach <- min(upper)
+  if (reach == Inf) reach <- 1
+  time <- ifelse(failed, pmin(upper, reach), lower)
+
   cand <- unname(d$C)
-  cand[d$omega == "right", ] <- FALSE
+  cand[!failed, ] <- FALSE
   key <- do.call(paste, c(
-    list(match(lower, lower), match(upper, upper), exact), as.data.frame(cand)
+    list(match(lower, lower), match(upper, upper), d$omega), as.data.frame(cand)
   ))
   # A unit watched for no time at all says nothing
-  first <- which(!duplicated(key) & (upper < Inf | lower > 0))
+  first <- which(!duplicated(key) & (failed | lower > 0))
+  recorded <- c(lower, upper)
   list(
     lower = lower[first], upper = upper[first], exact = exact[first],
-    log_time = log(ifelse(upper < Inf, upper, lower))[first],
+    failed = failed[first], log_time = log(time)[first],
     weight = as.numeric(table(factor(key, levels = key[first]))),
     cand = cand[first, , drop = FALSE],
+    log_end = log(max(recorded[is.finite(recorded)])),
     shape_group = shape_group(model, d$m)
   )
 }
@@ -137,11 +149,13 @@ drop_component <- function(problem, j) {
 #'
 #' @param problem result of `component_problem()`
 #' @param log_shape,log_scale vectors with one entry per component
-#' @return list with `value` and the gradients `d_shape` and `d_scale`
+#' @return list with `value` and the gradients `d_shape` and `d_scale`. Where the
+#'   value is so low that a step along the gradient could overflow, `value` is
+#'   `-Inf`, which makes a search turn back.
 #' @noRd
 component_loglik <- function(problem, log_shape, log_scale) {
   shape <- exp(log_shape)
-  point <- problem$exact | problem$upper == Inf
+  point <- problem$exact | !problem$failed
   exact <- which(problem$exact)
 
   # Weighted cumulative hazards, w * (t / scale)^shape
@@ -151,6 +165,7 @@ component_loglik <- function(problem, log_shape, log_scale) {
   slope <- cum * log_cum
   slope[cum == 0] <- 0
   value <- -sum(cum)
+  if (!isTRUE(value > -1e100)) return(list(value = -Inf))
   d_shape <- -colSums(slope)
   d_scale <- colSums(cum) * shape
 
@@ -270,7 +285,7 @@ maximize_problem <- function(problem, starts, pin = NULL) {
   m <- length(group)
   if (m == 0) {
     # Nothing is left that could fail
-    failed <- any(problem$upper < Inf)
+    failed <- any(problem$failed)
     return(list(loglik = if (failed) -Inf else 0, u = numeric(0), modes = list()))
   }
   n_shapes <- max(group)
@@ -292,15 +307,23 @@ maximize_problem <- function(problem, starts, pin = NULL) {
     by_shape <- at$d_shape + at$d_scale * at$scale_slope
     root <- at$u[n_shapes + seq_len(m)]
     by_root <- ifelse(root == 0, 0, -2 * at$d_scale / exp(at$log_shape) / root)
-    -c(vapply(seq_len(n_shapes), function(s) sum(by_shape[group == s]),
-              numeric(1)), by_root)[free]
+    g <- c(vapply(seq_len(n_shapes), function(s) sum(by_shape[group == s]),
+                  numeric(1)), by_root)
+    # The shape of an idle component has a gradient like 1e-160. BFGS divides by
+    # products of such numbers, which underflow.
+    g[abs(g) < 1e-50] <- 0
+    -g[free]
   }
 
   climb <- function(u) {
     v <- u[free]
     if (length(v) > 0) {
-      v <- optim(v, function(v) -evaluate(v)$value, gradient, method = "BFGS",
-                 control = list(maxit = 1000, reltol = 1e-12))$par
+      # A search that breaks down costs one starting point, not the whole result
+      v <- tryCatch(
+        optim(v, function(v) -evaluate(v)$value, gradient, method = "BFGS",
+              control = list(maxit = 1000, reltol = 1e-12))$par,
+        error = function(e) v
+      )
     }
     evaluate(v)
   }
@@ -343,7 +366,7 @@ wake_component <- function(problem, at, pin = NULL) {
   group <- problem$shape_group
   roots <- max(group) + seq_along(group)
   idle <- which(abs(at$u[roots]) < 1e-2 & !roots %in% pin$index)
-  failed <- problem$upper < Inf
+  failed <- problem$failed
   if (length(idle) == 0 || !any(failed)) return(NULL)
 
   log_t <- problem$log_time - max(problem$log_time)
@@ -399,7 +422,7 @@ spread_starts <- function(problem, n) {
   m <- length(group)
   if (m == 0) return(list())
   n_shapes <- max(group)
-  failed <- problem$upper < Inf
+  failed <- problem$failed
   weight <- problem$weight
 
   # Shape of a single Weibull fitted to the system lifetimes
@@ -445,7 +468,7 @@ fit_components <- function(problem, n_starts) {
 
   without <- lapply(seq_len(m), function(j) {
     reduced <- drop_component(problem, j)
-    if (any(problem$upper < Inf & rowSums(reduced$cand) == 0)) {
+    if (any(problem$failed & rowSums(reduced$cand) == 0)) {
       return(best_mode(list()))
     }
     keep <- setdiff(seq_along(full$u), c(if (own_shape) j, n_shapes + j))
@@ -495,7 +518,8 @@ profile_limits <- function(problem, fits, j, quantity, drop) {
   # huge shape. There the profile is never below that value.
   limit <- fits$without[[j]]$loglik
   unlimited <- limit >= cutoff && (quantity != "shape" || own_shape)
-  last_time <- max(problem$log_time)
+  # With an open-ended interval there is no such time: any failure cuts it short
+  last_time <- if (any(problem$failed & problem$upper == Inf)) Inf else problem$log_end
   if (quantity == "shape" && unlimited) return(c(-Inf, Inf))
 
   profile <- function(x, starts) {

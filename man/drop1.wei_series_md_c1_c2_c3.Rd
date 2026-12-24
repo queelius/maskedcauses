@@ -67,9 +67,11 @@ confidence level \code{level} exists only if the drop is more than
 Each maximum is searched for from \code{n_starts} starting points spread over the
 parameters by a fixed rule, so the result is the same on every run. With heavy
 masking the likelihood often has several maxima. A search with few starts can
-miss the best one and report a component as not needed when it is. Rows that
-are censored to an interval are slow for the general Weibull model, because
-each needs numerical integration.
+miss the best one and report a component as not needed when it is.
+
+Left-censored and interval-censored rows are slow for the general Weibull
+model, because each needs numerical integration. With two components and ten
+different rows of that kind, expect about ten seconds.
 }
 \section{Unbounded likelihoods}{
 

@@ -48,6 +48,21 @@ test_that("the maximum that drop1() reports is attained at every type of row", {
   expect_equal(best, -solution$value, tolerance = 1e-6)
 })
 
+test_that("an inspection long after the failure does not mislead the search", {
+  # The last system failed at some time after its last good inspection
+  late <- function(end) {
+    data <- usher_guess
+    data$omega[30] <- "interval"
+    data$t_upper <- replace(rep(NA_real_, 30), 30, end)
+    data
+  }
+  for (end in c(1e6, Inf)) {
+    mle <- fit(general)(late(end), par = c(2.5, 15, 2.2, 12.5), method = "BFGS")
+    expect_equal(drop1(general, data = late(end))$loglik[1],
+                 as.numeric(logLik(mle)), tolerance = 1e-6)
+  }
+})
+
 test_that("the likelihood is called unbounded exactly when it is", {
   failures <- function(t, sets, omega = "exact") {
     data <- data.frame(t = t, omega = omega)

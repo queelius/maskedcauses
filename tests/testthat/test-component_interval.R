@@ -28,6 +28,18 @@ test_that("each finite limit is where the profile likelihood says it is", {
   }
 })
 
+test_that("a component that plays no part does not break the search", {
+  # One start leaves component 1 idle, and its shape has a gradient near 1e-157
+  data <- data.frame(
+    t = c(.06, .12, .17, .20, .091, .12, .21, .21, .17, .20, rep(.22, 10)),
+    omega = rep(c("exact", "right"), each = 10),
+    x1 = seq_len(20) == 4, x2 = rep(c(TRUE, FALSE), each = 10)
+  )
+  interval <- likelihood_interval(general, data, component = 2, quantity = "scale")
+  expect_true(interval$lower < interval$estimate && interval$estimate < interval$upper)
+  expect_lt(interval$upper, 1)
+})
+
 test_that("there is no upper limit when the data do not need the component", {
   data <- ibm_ps2
   data$x2[data$omega == "exact" & data$t == 16] <- TRUE

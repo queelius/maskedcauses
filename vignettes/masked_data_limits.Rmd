@@ -175,7 +175,7 @@ Dufour (1997) prove the first in general. Andrews, Marmer and Yu (2019) link the
 chance of an infinite interval to the power of a test, for a regression model with
 instruments. Usher (1996) gives the working rule for this model: each component
 needs at least two failures of known cause. Flehinger, Reiser and Yashchin (2002)
-used profile likelihood intervals with masked data.
+fitted Weibull models to masked data by maximum likelihood.
 
 Three limits to this argument:
 

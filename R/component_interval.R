@@ -24,10 +24,15 @@
 #' fails from one that never does, and an interval that is finite for every data
 #' set must then have poor coverage for some systems. This follows from general
 #' results of Gleser and Hwang (1987) and Dufour (1997). Flehinger, Reiser and
-#' Yashchin (2002) used profile likelihood intervals for masked data.
+#' Yashchin (2002) fitted Weibull models to masked data by maximum likelihood.
 #'
 #' The level is approximate. It rests on the chi-squared distribution of the
 #' likelihood ratio in large samples.
+#'
+#' Each limit takes many refits. With left-censored or interval-censored rows the
+#' general Weibull model needs numerical integration in all of them. For two
+#' components and ten different rows of that kind, expect up to a minute or so for
+#' one quantity of one component, and ask only for the ones you need.
 #'
 #' @param x likelihood model object, such as [wei_series_md_c1_c2_c3()]
 #' @param data masked data frame, in the format described for `x`

@@ -30,9 +30,11 @@
 #' Each maximum is searched for from `n_starts` starting points spread over the
 #' parameters by a fixed rule, so the result is the same on every run. With heavy
 #' masking the likelihood often has several maxima. A search with few starts can
-#' miss the best one and report a component as not needed when it is. Rows that
-#' are censored to an interval are slow for the general Weibull model, because
-#' each needs numerical integration.
+#' miss the best one and report a component as not needed when it is.
+#'
+#' Left-censored and interval-censored rows are slow for the general Weibull
+#' model, because each needs numerical integration. With two components and ten
+#' different rows of that kind, expect about ten seconds.
 #'
 #' @section Unbounded likelihoods:
 #' In the general Weibull model the likelihood can grow without limit, so that no
@@ -140,8 +142,11 @@ print.component_check <- function(x, ...) {
   print.data.frame(x, ...)
   spare <- rownames(x)[which(!x$needed)]
   cat("\n")
-  if (is.infinite(x$loglik[1])) {
+  if (x$loglik[1] == Inf) {
     cat("The likelihood is unbounded. There is nothing to compare.\n")
+  } else if (x$loglik[1] == -Inf) {
+    cat("No system with these components can produce these data.\n",
+        "Check the recorded times and candidate sets.\n", sep = "")
   } else if (length(spare) == 0) {
     cat("Every component is needed.\n")
   } else {
@@ -162,6 +167,7 @@ checked_problem <- function(model, data) {
   if (any(problem$lower < 0) || any(problem$upper <= 0)) {
     stop("recorded failure times must be positive")
   }
+  if (any(problem$lower == Inf)) stop("recorded times must be finite")
   problem
 }
 

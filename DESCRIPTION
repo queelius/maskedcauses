@@ -31,7 +31,7 @@ Imports:
     likelihood.model (>= 1.1.0),
     generics,
     numDeriv,
-    dist.structure
+    dist.structure (>= 0.6.0)
 Depends:
     R (>= 4.1.0)
 VignetteBuilder: knitr
